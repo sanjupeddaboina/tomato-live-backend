@@ -72,8 +72,7 @@ PostgreSQL internal container port: 5432
 - [x] 0.4 Core Maven dependency verification
 - [x] 0.5 Application configuration
 - [x] 0.6 Package structure
-- [ ] 0.7 Git initialization and documentation
-
+- [x] 0.7 Git initialization and documentation
 ### Phase 1 — Database and Authentication
 
 - [ ] Flyway database schema
@@ -262,7 +261,7 @@ PostgreSQL internal container port: 5432
 
 ## 12. Current Task
 
-Complete Phase 0.7.
+Phase 0 — Project Initialization: Completed.
 
 Next:
-Phase 1 — Database schema and authentication.
+Phase 1.1 — PostgreSQL database schema using Flyway migrations.
