@@ -4,10 +4,10 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class TomotoLiveApplication {
+public class TomatoLiveApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(TomotoLiveApplication.class, args);
+		SpringApplication.run(TomatoLiveApplication.class, args);
 	}
 
 }
