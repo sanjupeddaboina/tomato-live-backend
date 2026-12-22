@@ -27,6 +27,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
+import com.tomato.live.eval.EvalProperties;
+
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
@@ -35,8 +37,10 @@ import java.util.UUID;
 @Configuration
 @RequiredArgsConstructor
 @EnableMethodSecurity
-@EnableConfigurationProperties(JwtProperties.class)
-public class SecurityConfig {
+@EnableConfigurationProperties({
+        JwtProperties.class,
+        EvalProperties.class
+})public class SecurityConfig {
 
     private final JwtProperties jwtProperties;
 
@@ -45,6 +49,8 @@ public class SecurityConfig {
     private final JwtAccessDeniedHandler accessDeniedHandler;
 
     private final JwtRoleConverter jwtRoleConverter;
+
+    private final EvalProperties evalProperties;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -255,55 +261,60 @@ public class SecurityConfig {
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
-
                 .formLogin(AbstractHttpConfigurer::disable)
-
                 .httpBasic(AbstractHttpConfigurer::disable)
 
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS
                         )
                 )
 
-                .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(auth -> {
 
-                        .requestMatchers(
+                    auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/auth/register",
+                            "/api/auth/login"
+                    ).permitAll();
+
+                    auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/actuator/health",
+                            "/actuator/health/**"
+                    ).permitAll();
+
+                    if (evalProperties.enabled()) {
+
+                        auth.requestMatchers(
                                 HttpMethod.POST,
-                                "/api/auth/register",
-                                "/api/auth/login"
-                        ).permitAll()
+                                "/api/eval/actors"
+                        ).permitAll();
+                    }
 
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/actuator/health",
-                                "/actuator/health/**"
-                        ).permitAll()
+                    auth.requestMatchers(
+                            "/api/eval/**"
+                    ).denyAll();
 
-                        .anyRequest().authenticated()
-                )
+                    auth.anyRequest().authenticated();
+                })
 
                 .exceptionHandling(exceptions -> exceptions
-
                         .authenticationEntryPoint(
                                 authenticationEntryPoint
                         )
-
                         .accessDeniedHandler(
                                 accessDeniedHandler
                         )
                 )
 
                 .oauth2ResourceServer(oauth2 -> oauth2
-
                         .authenticationEntryPoint(
                                 authenticationEntryPoint
                         )
-
                         .accessDeniedHandler(
                                 accessDeniedHandler
                         )
-
                         .jwt(jwt -> jwt
                                 .jwtAuthenticationConverter(
                                         jwtAuthenticationConverter()
