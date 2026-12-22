@@ -88,11 +88,20 @@ logging:
 
 # Custom application properties
 tomato:
+
+  # Evaluation configuration
   eval:
     enabled: ${EVAL_ENABLED:false}
 
+  # Dispatch configuration
   dispatch:
     search-radius-km: 5
     offer-timeout-seconds: 30
     rider-offline-seconds: 60
     retry-delay-seconds: 5
+
+  # JWT authentication configuration
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: tomato-live
+    expiration-seconds: 3600
