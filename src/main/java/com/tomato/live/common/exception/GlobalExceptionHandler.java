@@ -239,4 +239,17 @@ public class GlobalExceptionHandler {
                 request
         );
     }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<ErrorResponse> handleIdempotencyConflict(
+            IdempotencyConflictException ex,
+            HttpServletRequest request) {
+
+        return buildResponse(
+                HttpStatus.valueOf(422),
+                "IDEMPOTENCY_KEY_REUSED",
+                ex.getMessage(),
+                request
+        );
+    }
 }

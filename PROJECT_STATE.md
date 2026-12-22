@@ -2104,5 +2104,34 @@ until explicitly completed.
 13. Successful Maven build 
 14. Successful evaluation API provisioning test
 
-### Next :
-Order Management and Idempotency
+### current task:
+#### Phase 2 — Order management
+1. Order, OrderItem and OrderEvent database migrations
+2. Order entities and repository layer
+3. Order request and response DTOs
+4. Order status enumeration
+5. Order creation API
+6. Order retrieval API
+7. Order status update API
+8. Customer-scoped idempotent order creation
+9. SHA-256 request hashing
+10. Automatic order total calculation
+11. Order request validation
+12. Role-based and ownership-based authorization
+13. Order lifecycle transition validation
+14. Payment prerequisite enforcement
+15. Order cancellation and refund-required flag
+16. Transactional order event history
+17. Pessimistic locking for order updates
+18. Duplicate order prevention
+19. Repeated cancellation handling
+20. Automatic JWT token management in Postman
+21. Successful Maven build
+22. Successful Postman API testing
+23. Successful PostgreSQL data consistency verification
+
+### Next Phase
+
+Phase 3 — Secure Payment Webhook Implementation.
+
+Implement raw-body HMAC-SHA256 signature verification, timestamp validation, transactional payment event deduplication, payment amount validation, order payment updates and payment event history.
