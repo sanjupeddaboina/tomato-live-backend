@@ -8,6 +8,8 @@ import com.tomato.live.auth.security.AuthenticatedActorProvider;
 import com.tomato.live.common.exception.ConflictException;
 import com.tomato.live.common.exception.ForbiddenException;
 import com.tomato.live.common.exception.ResourceNotFoundException;
+import com.tomato.live.dispatch.service.OfferService;
+import com.tomato.live.dispatch.service.OutboxService;
 import com.tomato.live.order.dto.OrderResponse;
 import com.tomato.live.order.dto.UpdateOrderStatusRequest;
 import com.tomato.live.order.entity.Order;
@@ -27,7 +29,9 @@ import java.util.UUID;
 public class OrderLifecycleService {
 
     private final OrderRepository orderRepository;
+
     private final OrderItemRepository orderItemRepository;
+
     private final OrderEventRepository orderEventRepository;
 
     private final UserRepository userRepository;
@@ -35,7 +39,12 @@ public class OrderLifecycleService {
     private final AuthenticatedActorProvider actorProvider;
 
     private final OrderAuthorizationService authorizationService;
+
     private final OrderMapper orderMapper;
+
+    private final OfferService offerService;
+
+    private final OutboxService outboxService;
 
     @Transactional(readOnly = true)
     public OrderResponse getOrder(UUID orderId) {
@@ -62,7 +71,8 @@ public class OrderLifecycleService {
     @Transactional
     public OrderResponse updateStatus(
             UUID orderId,
-            UpdateOrderStatusRequest request) {
+            UpdateOrderStatusRequest request
+    ) {
 
         AuthenticatedActor actor =
                 actorProvider.getCurrentActor();
@@ -83,6 +93,7 @@ public class OrderLifecycleService {
         );
 
         OrderStatus currentStatus = order.getStatus();
+
         OrderStatus targetStatus = request.status();
 
         validateActorPermission(
@@ -112,16 +123,61 @@ public class OrderLifecycleService {
                         )
                 );
 
+        // Cancel pending offers and release reserved
+        // or assigned capacity before cancellation.
+        if (targetStatus == OrderStatus.CANCELLED) {
+
+            offerService.cancelPendingOffer(order);
+
+            if (order.getRider() != null) {
+
+                offerService.releaseAssignedRiderCapacity(
+                        order
+                );
+            }
+
+            order.setNextDispatchAt(null);
+        }
+
+        // Release assigned rider capacity after delivery.
+        if (targetStatus == OrderStatus.DELIVERED) {
+
+            offerService.releaseAssignedRiderCapacity(
+                    order
+            );
+
+            order.setNextDispatchAt(null);
+        }
+
         order.setStatus(targetStatus);
 
+        // Paid cancelled orders require a refund.
         if (targetStatus == OrderStatus.CANCELLED
                 && order.getPaidAt() != null) {
 
             order.setRefundRequired(true);
         }
 
+        // Make READY orders immediately eligible
+        // for asynchronous rider dispatch.
+        if (targetStatus == OrderStatus.READY) {
+
+            order.setNextDispatchAt(
+                    orderRepository.getDatabaseTime()
+            );
+        }
+
         // Flush so the updated timestamp is available.
         orderRepository.saveAndFlush(order);
+
+        // Save the dispatch event in the same transaction
+        // as the READY status transition.
+        if (targetStatus == OrderStatus.READY) {
+
+            outboxService.enqueueDispatch(
+                    order.getId()
+            );
+        }
 
         recordStatusEvent(
                 order,
@@ -137,7 +193,8 @@ public class OrderLifecycleService {
     private void validateActorPermission(
             Order order,
             AuthenticatedActor actor,
-            OrderStatus targetStatus) {
+            OrderStatus targetStatus
+    ) {
 
         switch (targetStatus) {
 
@@ -171,7 +228,8 @@ public class OrderLifecycleService {
     private void validateTransition(
             Order order,
             AuthenticatedActor actor,
-            OrderStatus targetStatus) {
+            OrderStatus targetStatus
+    ) {
 
         OrderStatus currentStatus = order.getStatus();
 
@@ -219,22 +277,12 @@ public class OrderLifecycleService {
                             targetStatus
                     );
 
-            case DELIVERED -> {
-
-                requireCurrentStatus(
-                        currentStatus,
-                        OrderStatus.PICKED_UP,
-                        targetStatus
-                );
-
-                // Capacity release will be integrated
-                // with the dispatch module.
-                throw new ConflictException(
-                        "DISPATCH_NOT_AVAILABLE",
-                        "Delivery completion requires "
-                                + "dispatch integration"
-                );
-            }
+            case DELIVERED ->
+                    requireCurrentStatus(
+                            currentStatus,
+                            OrderStatus.PICKED_UP,
+                            targetStatus
+                    );
 
             case CANCELLED ->
                     validateCancellation(
@@ -252,7 +300,8 @@ public class OrderLifecycleService {
 
     private void validateCancellation(
             Order order,
-            AuthenticatedActor actor) {
+            AuthenticatedActor actor
+    ) {
 
         OrderStatus status = order.getStatus();
 
@@ -262,19 +311,11 @@ public class OrderLifecycleService {
             return;
         }
 
+        // Only an administrator can cancel a READY order.
+        // Pending offers and assigned rider capacity
+        // are handled atomically in updateStatus().
         if (status == OrderStatus.READY
                 && actor.role() == Role.ADMIN) {
-
-            // Prevent inconsistent rider capacity
-            // until dispatch integration is implemented.
-            if (order.getRider() != null) {
-
-                throw new ConflictException(
-                        "DISPATCH_NOT_AVAILABLE",
-                        "Assigned order cancellation "
-                                + "requires dispatch integration"
-                );
-            }
 
             return;
         }
@@ -289,7 +330,8 @@ public class OrderLifecycleService {
     private void requireCurrentStatus(
             OrderStatus actual,
             OrderStatus expected,
-            OrderStatus target) {
+            OrderStatus target
+    ) {
 
         if (actual != expected) {
 
@@ -306,7 +348,8 @@ public class OrderLifecycleService {
             User actor,
             OrderStatus previousStatus,
             OrderStatus newStatus,
-            String reason) {
+            String reason
+    ) {
 
         String description =
                 "Order status changed from "

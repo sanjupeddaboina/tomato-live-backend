@@ -103,4 +103,33 @@ public interface OrderRepository
             @Param("promisedAt") Instant promisedAt,
             @Param("createdAt") Instant createdAt
     );
+
+    // Find READY orders eligible for dispatch recovery.
+    @Query(value = """
+            SELECT o.id
+            FROM orders o
+            WHERE o.status = 'READY'
+              AND o.rider_id IS NULL
+              AND (
+                  o.next_dispatch_at IS NULL
+                  OR o.next_dispatch_at <= clock_timestamp()
+              )
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM rider_offers ro
+                  WHERE ro.order_id = o.id
+                    AND ro.status = 'PENDING'
+              )
+            ORDER BY o.created_at ASC, o.id ASC
+            LIMIT :batchSize
+            """, nativeQuery = true)
+    List<UUID> findDispatchableOrderIds(
+            @Param("batchSize") int batchSize
+    );
+
+    // Authoritative database time for dispatch decisions.
+    @Query(value = """
+            SELECT clock_timestamp()
+            """, nativeQuery = true)
+    Instant getDatabaseTime();
 }

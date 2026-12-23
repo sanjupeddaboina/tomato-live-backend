@@ -2076,9 +2076,11 @@ until explicitly completed.
 
 ## 36. Project Completion Checklist
 
-### Completed :
 
-#### Phase 0 — Project infrastructure - Completed
+#### Phase 0 — Project infrastructure 
+
+**Status: Implementation completed; core tests passed.**
+
 1. Spring Boot project setup with Java 17
 2. PostgreSQL database configuration
 3. Redis configuration
@@ -2088,7 +2090,10 @@ until explicitly completed.
 7. Git and GitHub repository setup
 8. PROJECT_STATE.md documentation
 
-#### Phase 1 — Authentication and actor management - Completed
+#### Phase 1 — Authentication and actor management 
+
+**Status: Implementation completed; core tests passed.**
+
 1. Database migrations using Flyway 
 2. User, Rider and Restaurant entities
 3. Repository layer
@@ -2104,7 +2109,10 @@ until explicitly completed.
 13. Successful Maven build 
 14. Successful evaluation API provisioning test
 
-#### Phase 2 — Order management - Completed
+### Phase 2 — Order management 
+
+**Status: Implementation completed; core tests passed.**
+
 1. Order, OrderItem and OrderEvent database migrations
 2. Order entities and repository layer
 3. Order request and response DTOs
@@ -2130,7 +2138,9 @@ until explicitly completed.
 23. Successful PostgreSQL data consistency verification
 
 
-##### Phase 3 — Payment Webhook and Security - Completed
+### Phase 3 — Payment Webhook and Security - Completed
+
+**Status: Implementation completed; core tests passed.**
 
 1. Created V4 Flyway migration for the payment_events table.
 2. Implemented PaymentEvent entity and repository.
@@ -2157,6 +2167,8 @@ until explicitly completed.
 
 ### Phase 4 — Redis GEO and rider location tracking
 
+**Status: Implementation completed; core tests passed.**
+
 1. Implemented rider location update API.
 2. Implemented latitude and longitude validation.
 3. Secured location updates using JWT and rider ownership authorization.
@@ -2177,4 +2189,30 @@ until explicitly completed.
 18. Added seven Java integration tests using an isolated Redis database.
 19. Completed Maven build verification successfully.
 
-### Phase 5 — RabbitMQ asynchronous rider dispatch
+#### Phase 5 — Asynchronous Rider Dispatch and Capacity Management
+
+**Status: Implementation completed; core tests passed.**
+
+1. Implemented asynchronous rider dispatch using RabbitMQ.
+2. Implemented transactional outbox with publisher confirmations and automatic retries.
+3. Implemented nearest online rider selection using Redis GEOSEARCH.
+4. Implemented atomic rider capacity reservation and release.
+5. Implemented rider offer creation with a 30-second expiration.
+6. Implemented automatic dispatch retries and recovery scheduling.
+7. Implemented rider offer listing and acceptance APIs.
+8. Implemented pessimistic locking and duplicate assignment prevention.
+9. Implemented idempotent offer acceptance.
+10. Integrated dispatch with the order lifecycle.
+11. Implemented capacity release on delivery, cancellation and offer expiration.
+12. Verified pending-offer and assigned-rider cancellation.
+13. Verified expired-offer rejection and duplicate acceptance.
+14. Passed all three concurrency integration tests.
+15. Verified RabbitMQ outage recovery, outbox publishing and subsequent rider assignment.
+16. Verified unauthenticated offer acceptance rejection.
+
+**Pending for Phase 9:**
+- Confirm remaining unauthorized acceptance scenarios (T5.1–T5.3).
+- Optimize retry-event accumulation during prolonged broker outages.
+- Perform full regression and load testing.
+
+**Next phase:** Phase 6 — Live Tracking and ETA Calculation.

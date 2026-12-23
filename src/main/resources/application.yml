@@ -99,6 +99,28 @@ tomato:
     offer-timeout-seconds: 30
     rider-offline-seconds: 60
     retry-delay-seconds: 5
+    outbox-poll-interval-ms: 500
+    recovery-interval-ms: 10000
+
+  # Rider configuration
+  spring:
+    rabbitmq:
+      host: ${RABBITMQ_HOST:localhost}
+      port: ${RABBITMQ_PORT:5672}
+      username: ${RABBITMQ_USERNAME:tomato}
+      password: ${RABBITMQ_PASSWORD:tomato_dev_password}
+      virtual-host: /
+      publisher-confirm-type: correlated
+      publisher-returns: true
+      template:
+        mandatory: true
+      listener:
+        simple:
+          acknowledge-mode: manual
+          prefetch: 10
+          concurrency: 2
+          max-concurrency: 8
+          default-requeue-rejected: false
 
   # JWT authentication configuration
   jwt:

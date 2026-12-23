@@ -68,6 +68,10 @@ public class Order {
     @Column(name = "dispatch_round", nullable = false)
     private int dispatchRound = 0;
 
+    // Next eligible dispatch attempt
+    @Column(name = "next_dispatch_at")
+    private Instant nextDispatchAt;
+
     @Builder.Default
     @Column(name = "refund_required", nullable = false)
     private boolean refundRequired = false;
@@ -103,7 +107,6 @@ public class Order {
 
     @PreUpdate
     protected void onUpdate() {
-
         updatedAt = Instant.now();
     }
 }

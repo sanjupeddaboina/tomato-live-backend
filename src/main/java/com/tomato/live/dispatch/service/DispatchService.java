@@ -1,0 +1,273 @@
+package com.tomato.live.dispatch.service;
+
+import com.tomato.live.actor.repository.RiderRepository;
+import com.tomato.live.dispatch.entity.RiderOffer;
+import com.tomato.live.dispatch.enums.OfferStatus;
+import com.tomato.live.dispatch.repository.RiderOfferRepository;
+import com.tomato.live.location.service.LocationStore;
+import com.tomato.live.order.entity.Order;
+import com.tomato.live.order.entity.OrderEvent;
+import com.tomato.live.order.enums.OrderStatus;
+import com.tomato.live.order.repository.OrderEventRepository;
+import com.tomato.live.order.repository.OrderRepository;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+@Slf4j
+@Service
+public class DispatchService {
+
+    private final OrderRepository orderRepository;
+
+    private final RiderRepository riderRepository;
+
+    private final RiderOfferRepository riderOfferRepository;
+
+    private final OrderEventRepository orderEventRepository;
+
+    private final LocationStore locationStore;
+
+    private final OutboxService outboxService;
+
+    private final int offerTimeoutSeconds;
+
+    private final int retryDelaySeconds;
+
+    public DispatchService(
+            OrderRepository orderRepository,
+            RiderRepository riderRepository,
+            RiderOfferRepository riderOfferRepository,
+            OrderEventRepository orderEventRepository,
+            LocationStore locationStore,
+            OutboxService outboxService,
+
+            @Value("${tomato.dispatch.offer-timeout-seconds:30}")
+            int offerTimeoutSeconds,
+
+            @Value("${tomato.dispatch.retry-delay-seconds:5}")
+            int retryDelaySeconds
+    ) {
+
+        if (offerTimeoutSeconds <= 0
+                || retryDelaySeconds <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Dispatch timeouts must be positive"
+            );
+        }
+
+        this.orderRepository = orderRepository;
+        this.riderRepository = riderRepository;
+        this.riderOfferRepository = riderOfferRepository;
+        this.orderEventRepository = orderEventRepository;
+        this.locationStore = locationStore;
+        this.outboxService = outboxService;
+        this.offerTimeoutSeconds = offerTimeoutSeconds;
+        this.retryDelaySeconds = retryDelaySeconds;
+    }
+
+    @Transactional
+    public void dispatchOrder(UUID orderId) {
+
+        Order order = orderRepository
+                .findByIdForUpdate(orderId)
+                .orElse(null);
+
+        if (order == null) {
+
+            log.debug(
+                    "Ignoring dispatch for unknown order: {}",
+                    orderId
+            );
+
+            return;
+        }
+
+        if (!isDispatchable(order)) {
+            return;
+        }
+
+        Instant now = orderRepository.getDatabaseTime();
+
+        if (order.getNextDispatchAt() != null
+                && order.getNextDispatchAt().isAfter(now)) {
+
+            return;
+        }
+
+        if (riderOfferRepository.existsByOrder_IdAndStatus(
+                orderId,
+                OfferStatus.PENDING
+        )) {
+            return;
+        }
+
+        List<UUID> nearbyRiders =
+                locationStore.findNearestOnlineRiders(
+                        order.getRestaurant().getLatitude(),
+                        order.getRestaurant().getLongitude()
+                );
+
+        Set<UUID> previouslyOfferedRiders =
+                new HashSet<>(
+                        riderOfferRepository.findOfferedRiderIds(
+                                orderId,
+                                order.getDispatchRound()
+                        )
+                );
+
+        for (UUID riderId : nearbyRiders) {
+
+            if (previouslyOfferedRiders.contains(riderId)) {
+                continue;
+            }
+
+            if (!locationStore.isOnline(riderId)) {
+                continue;
+            }
+
+            int reserved =
+                    riderRepository.reserveSlot(riderId);
+
+            if (reserved != 1) {
+                continue;
+            }
+
+            // Recheck online status after reserving capacity.
+            if (!locationStore.isOnline(riderId)) {
+
+                int released =
+                        riderRepository.releaseSlot(riderId);
+
+                if (released != 1) {
+
+                    throw new IllegalStateException(
+                            "Failed to release reserved rider slot"
+                    );
+                }
+
+                // Avoid holding several rider locks while
+                // searching for another rider.
+                scheduleRetry(order);
+
+                return;
+            }
+
+            createOffer(order, riderId);
+
+            return;
+        }
+
+        // Allow previously offered riders to become
+        // eligible again in the next dispatch round.
+        if (!previouslyOfferedRiders.isEmpty()) {
+
+            order.setDispatchRound(
+                    Math.incrementExact(
+                            order.getDispatchRound()
+                    )
+            );
+        }
+
+        scheduleRetry(order);
+    }
+
+    private boolean isDispatchable(Order order) {
+
+        return order.getStatus() == OrderStatus.READY
+                && order.getPaidAt() != null
+                && order.getRider() == null;
+    }
+
+    private void createOffer(
+            Order order,
+            UUID riderId
+    ) {
+
+        Instant now = orderRepository.getDatabaseTime();
+
+        RiderOffer offer = RiderOffer.builder()
+                .order(order)
+                .rider(
+                        riderRepository.getReferenceById(
+                                riderId
+                        )
+                )
+                .status(OfferStatus.PENDING)
+                .dispatchRound(order.getDispatchRound())
+                .createdAt(now)
+                .expiresAt(
+                        now.plusSeconds(offerTimeoutSeconds)
+                )
+                .build();
+
+        RiderOffer savedOffer =
+                riderOfferRepository.saveAndFlush(offer);
+
+        order.setNextDispatchAt(null);
+
+        orderRepository.save(order);
+
+        recordDispatchEvent(
+                order,
+                "RIDER_OFFER_CREATED",
+                "Offer " + savedOffer.getId()
+                        + " created for rider " + riderId
+        );
+
+        outboxService.enqueueOfferExpiration(
+                savedOffer.getId()
+        );
+
+        log.debug(
+                "Created rider offer {} for order {} and rider {}",
+                savedOffer.getId(),
+                order.getId(),
+                riderId
+        );
+    }
+
+    private void scheduleRetry(Order order) {
+
+        Instant now = orderRepository.getDatabaseTime();
+
+        order.setNextDispatchAt(
+                now.plusSeconds(retryDelaySeconds)
+        );
+
+        orderRepository.save(order);
+
+        outboxService.enqueueRetry(order.getId());
+
+        log.debug(
+                "Dispatch retry scheduled for order {} at {}",
+                order.getId(),
+                order.getNextDispatchAt()
+        );
+    }
+
+    private void recordDispatchEvent(
+            Order order,
+            String eventType,
+            String description
+    ) {
+
+        OrderEvent event = OrderEvent.builder()
+                .order(order)
+                .eventType(eventType)
+                .fromStatus(order.getStatus())
+                .toStatus(order.getStatus())
+                .description(description)
+                .build();
+
+        orderEventRepository.save(event);
+    }
+}
