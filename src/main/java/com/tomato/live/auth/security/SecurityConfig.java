@@ -2,6 +2,8 @@ package com.tomato.live.auth.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.tomato.live.actor.enums.Role;
+import com.tomato.live.eval.EvalProperties;
+import com.tomato.live.payment.config.PaymentProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -27,8 +29,6 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-import com.tomato.live.eval.EvalProperties;
-
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
@@ -39,8 +39,10 @@ import java.util.UUID;
 @EnableMethodSecurity
 @EnableConfigurationProperties({
         JwtProperties.class,
-        EvalProperties.class
-})public class SecurityConfig {
+        EvalProperties.class,
+        PaymentProperties.class
+})
+public class SecurityConfig {
 
     private final JwtProperties jwtProperties;
 
@@ -276,6 +278,12 @@ import java.util.UUID;
                             HttpMethod.POST,
                             "/api/auth/register",
                             "/api/auth/login"
+                    ).permitAll();
+
+                    // Payment webhook uses HMAC authentication.
+                    auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/payments/webhook"
                     ).permitAll();
 
                     auth.requestMatchers(

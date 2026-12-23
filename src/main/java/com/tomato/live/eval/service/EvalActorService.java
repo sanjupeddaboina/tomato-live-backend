@@ -1,3 +1,4 @@
+
 package com.tomato.live.eval.service;
 
 import com.tomato.live.actor.entity.Restaurant;
@@ -11,10 +12,13 @@ import com.tomato.live.auth.security.JwtService;
 import com.tomato.live.common.exception.BusinessException;
 import com.tomato.live.eval.dto.EvalActorsRequest;
 import com.tomato.live.eval.dto.EvalActorsResponse;
+import com.tomato.live.location.service.LocationStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -40,6 +44,14 @@ public class EvalActorService {
     private final RiderRepository riderRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LocationStore locationStore;
+
+    private record InitialRiderLocation(
+            UUID riderId,
+            double latitude,
+            double longitude
+    ) {
+    }
 
     @Transactional
     public EvalActorsResponse provisionActors(
@@ -54,6 +66,9 @@ public class EvalActorService {
                 new ArrayList<>();
 
         List<EvalActorsResponse.CustomerActor> customers =
+                new ArrayList<>();
+
+        List<InitialRiderLocation> initialRiderLocations =
                 new ArrayList<>();
 
         Set<String> allocatedPhoneNumbers = new HashSet<>();
@@ -92,6 +107,23 @@ public class EvalActorService {
                             rider.getId(),
                             token,
                             rider.getCapacity()
+                    )
+            );
+
+            // Prepare the rider's initial Redis location.
+            double latitude = generateLatitude(
+                    request.near().lat()
+            );
+
+            double longitude = generateLongitude(
+                    request.near().lng()
+            );
+
+            initialRiderLocations.add(
+                    new InitialRiderLocation(
+                            rider.getId(),
+                            latitude,
+                            longitude
                     )
             );
         }
@@ -162,11 +194,48 @@ public class EvalActorService {
         // Flush pending database changes before returning.
         userRepository.flush();
 
+        // Initialize Redis locations only after a successful
+        // PostgreSQL transaction commit.
+        initializeRiderLocationsAfterCommit(
+                initialRiderLocations
+        );
+
         return new EvalActorsResponse(
                 List.copyOf(riders),
                 List.copyOf(restaurants),
                 List.copyOf(customers)
         );
+    }
+
+    private void initializeRiderLocationsAfterCommit(
+            List<InitialRiderLocation> locations) {
+
+        if (locations.isEmpty()) {
+            return;
+        }
+
+        List<InitialRiderLocation> committedLocations =
+                List.copyOf(locations);
+
+        TransactionSynchronizationManager
+                .registerSynchronization(
+                        new TransactionSynchronization() {
+
+                            @Override
+                            public void afterCommit() {
+
+                                for (InitialRiderLocation location
+                                        : committedLocations) {
+
+                                    locationStore.updateLocation(
+                                            location.riderId(),
+                                            location.latitude(),
+                                            location.longitude()
+                                    );
+                                }
+                            }
+                        }
+                );
     }
 
     private User createUser(
@@ -212,7 +281,6 @@ public class EvalActorService {
             }
 
             allocatedPhoneNumbers.add(phoneNumber);
-
             return phoneNumber;
         }
 

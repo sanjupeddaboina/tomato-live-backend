@@ -105,3 +105,8 @@ tomato:
     secret: ${JWT_SECRET}
     issuer: tomato-live
     expiration-seconds: 3600
+
+  # Payment configuration
+  payment:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:}
+    timestamp-tolerance-seconds: 300

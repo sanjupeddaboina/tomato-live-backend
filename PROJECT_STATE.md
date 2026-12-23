@@ -2078,7 +2078,7 @@ until explicitly completed.
 
 ### Completed :
 
-#### Phase 0 — Project infrastructure
+#### Phase 0 — Project infrastructure - Completed
 1. Spring Boot project setup with Java 17
 2. PostgreSQL database configuration
 3. Redis configuration
@@ -2088,7 +2088,7 @@ until explicitly completed.
 7. Git and GitHub repository setup
 8. PROJECT_STATE.md documentation
 
-#### Phase 1 — Authentication and actor management
+#### Phase 1 — Authentication and actor management - Completed
 1. Database migrations using Flyway 
 2. User, Rider and Restaurant entities
 3. Repository layer
@@ -2104,8 +2104,7 @@ until explicitly completed.
 13. Successful Maven build 
 14. Successful evaluation API provisioning test
 
-### current task:
-#### Phase 2 — Order management
+#### Phase 2 — Order management - Completed
 1. Order, OrderItem and OrderEvent database migrations
 2. Order entities and repository layer
 3. Order request and response DTOs
@@ -2130,8 +2129,52 @@ until explicitly completed.
 22. Successful Postman API testing
 23. Successful PostgreSQL data consistency verification
 
-### Next Phase
 
-Phase 3 — Secure Payment Webhook Implementation.
+##### Phase 3 — Payment Webhook and Security - Completed
 
-Implement raw-body HMAC-SHA256 signature verification, timestamp validation, transactional payment event deduplication, payment amount validation, order payment updates and payment event history.
+1. Created V4 Flyway migration for the payment_events table.
+2. Implemented PaymentEvent entity and repository.
+3. Implemented payment webhook request and response DTOs.
+4. Configured payment webhook secret and timestamp tolerance.
+5. Implemented HMAC-SHA256 signature verification using the raw request body.
+6. Implemented 300-second webhook timestamp tolerance.
+7. Implemented POST /api/payments/webhook.
+8. Implemented transactional payment processing.
+9. Implemented duplicate payment event protection.
+10. Implemented duplicate order payment prevention.
+11. Enforced successful payment before restaurant acceptance.
+12. Implemented refund-required handling for cancelled paid orders.
+13. Verified all eight payment security scenarios.
+14. Verified successful signed payment processing.
+15. Verified cancellation after successful payment.
+16. Verified payment received after cancellation.
+17. Verified duplicate event rejection and rejected event rollback.
+18. Verified payment records, order status and refund flags in PostgreSQL.
+19. Successfully executed Maven clean verify.
+
+**Pending for Phase 9:** Concurrent payment integration tests.
+
+
+### Phase 4 — Redis GEO and rider location tracking
+
+1. Implemented rider location update API.
+2. Implemented latitude and longitude validation.
+3. Secured location updates using JWT and rider ownership authorization.
+4. Implemented Redis GEO storage using `riders:geo`.
+5. Implemented rider heartbeat tracking using `riders:lastseen`.
+6. Implemented atomic location and heartbeat updates using Redis Lua scripts.
+7. Implemented nearest-rider geographical search within a configurable 5 km radius.
+8. Implemented distance-based rider ordering.
+9. Implemented automatic offline detection after 60 seconds of inactivity.
+10. Implemented scheduled offline rider cleanup every 5 seconds.
+11. Implemented stale-rider filtering during geographical search.
+12. Implemented automatic rider reconnection through fresh location updates.
+13. Integrated automatic Redis location initialization with evaluation actor provisioning after database commit.
+14. Verified Redis geographical storage, timestamps and nearest-rider search.
+15. Passed all seven location API security and validation tests.
+16. Verified automatic offline detection and rider reconnection.
+17. Verified evaluation rider location initialization.
+18. Added seven Java integration tests using an isolated Redis database.
+19. Completed Maven build verification successfully.
+
+### Phase 5 — RabbitMQ asynchronous rider dispatch

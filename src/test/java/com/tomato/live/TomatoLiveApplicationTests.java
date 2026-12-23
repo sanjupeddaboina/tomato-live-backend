@@ -22,6 +22,11 @@ class TomatoLiveApplicationTests {
 				"tomato.jwt.secret",
 				() -> TEST_JWT_SECRET
 		);
+
+		registry.add(
+				"tomato.payment.webhook-secret",
+				() -> "local-payment-test-secret"
+		);
 	}
 
 	private static String generateTestSecret() {
