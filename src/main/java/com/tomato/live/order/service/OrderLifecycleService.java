@@ -21,6 +21,8 @@ import com.tomato.live.order.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.tomato.live.common.event.OrderTrackingChangedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.UUID;
 
@@ -45,6 +47,7 @@ public class OrderLifecycleService {
     private final OfferService offerService;
 
     private final OutboxService outboxService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public OrderResponse getOrder(UUID orderId) {
@@ -185,6 +188,10 @@ public class OrderLifecycleService {
                 currentStatus,
                 targetStatus,
                 request.reason()
+        );
+
+        eventPublisher.publishEvent(
+                new OrderTrackingChangedEvent(order.getId())
         );
 
         return buildResponse(order);

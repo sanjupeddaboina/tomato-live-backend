@@ -2215,4 +2215,35 @@ until explicitly completed.
 - Optimize retry-event accumulation during prolonged broker outages.
 - Perform full regression and load testing.
 
-**Next phase:** Phase 6 — Live Tracking and ETA Calculation.
+### Phase 6 — Live Tracking and ETA Calculation.
+
+**Status: Implementation completed; core tests passed.**
+
+1. Implemented real-time order tracking using Server-Sent Events (SSE).
+2. Implemented customer tracking API at `GET /api/orders/{orderId}/track`.
+3. Secured tracking using JWT, role-based authorization and customer ownership validation.
+4. Implemented initial order snapshots containing order status, rider location and ETA.
+5. Implemented real-time order status, payment, rider assignment and location events.
+6. Implemented multiple simultaneous SSE connections for the same order.
+7. Implemented configurable heartbeat intervals and SSE connection timeouts.
+8. Implemented Haversine distance calculation and configurable road distance estimation.
+9. Implemented dynamic ETA calculation in seconds and minutes.
+10. Implemented distance-based promised delivery timestamps.
+11. Implemented ETA calculation based on order status, preparation time and rider movement.
+12. Implemented stale and offline rider location exclusion from tracking responses.
+13. Implemented transaction-aware event publishing after successful database commits.
+14. Implemented rider-specific active order lookup to optimize tracking updates.
+15. Implemented order-level synchronization to protect concurrent tracking operations.
+16. Implemented a configurable bounded asynchronous tracking executor.
+17. Implemented a dedicated heartbeat scheduler.
+18. Implemented terminal SSE connection cleanup for delivered and cancelled orders.
+19. Verified tracking API security and customer ownership authorization.
+20. Verified idempotent order creation and promised delivery timestamp preservation.
+21. Verified initial snapshots, heartbeat events and real-time status updates.
+22. Verified live rider movement and dynamic ETA reduction.
+23. Verified offline rider handling and reconnection.
+24. Verified simultaneous tracking connections and final DELIVERED events on both connections.
+25. Verified zero ETA after delivery and heartbeat termination on both connections.
+26. Completed Maven build and regression verification successfully.
+
+**Known limitations:** Transport-level SSE closure was not independently confirmed. Proactive offline notifications, distributed SSE broadcasting and durable event replay are outside the current implementation scope. Evaluation-scale performance verification remains pending in Phase 9.

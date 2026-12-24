@@ -2,7 +2,9 @@ package com.tomato.live.order.repository;
 
 import com.tomato.live.order.entity.Order;
 import com.tomato.live.order.enums.OrderStatus;
+
 import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -42,6 +44,19 @@ public interface OrderRepository
 
     List<Order> findByStatus(OrderStatus status);
 
+    // Retrieve only active order IDs assigned to a rider.
+    @Query("""
+            SELECT o.id
+            FROM Order o
+            WHERE o.rider.id = :riderId
+              AND o.status IN :statuses
+            """)
+    List<UUID> findActiveOrderIdsByRiderId(
+            @Param("riderId") UUID riderId,
+            @Param("statuses") Collection<OrderStatus> statuses
+    );
+
+    // Acquire a pessimistic write lock on the order.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT o
@@ -52,6 +67,7 @@ public interface OrderRepository
             @Param("orderId") UUID orderId
     );
 
+    // Atomically create an order using its idempotency key.
     @Modifying
     @Query(value = """
             INSERT INTO orders (

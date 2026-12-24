@@ -10,6 +10,7 @@ import com.tomato.live.auth.security.AuthenticatedActorProvider;
 import com.tomato.live.common.exception.BusinessException;
 import com.tomato.live.common.exception.IdempotencyConflictException;
 import com.tomato.live.common.exception.ResourceNotFoundException;
+import com.tomato.live.common.service.TravelTimeCalculator;
 import com.tomato.live.order.dto.CreateOrderRequest;
 import com.tomato.live.order.dto.OrderResponse;
 import com.tomato.live.order.entity.Order;
@@ -19,7 +20,9 @@ import com.tomato.live.order.enums.OrderStatus;
 import com.tomato.live.order.repository.OrderEventRepository;
 import com.tomato.live.order.repository.OrderItemRepository;
 import com.tomato.live.order.repository.OrderRepository;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +30,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -43,24 +45,29 @@ public class OrderService {
     private static final double MAX_GEO_LATITUDE =
             85.05112878;
 
-    private static final int PROMISED_DELIVERY_MINUTES = 60;
-
     private final OrderRepository orderRepository;
+
     private final OrderItemRepository orderItemRepository;
+
     private final OrderEventRepository orderEventRepository;
 
     private final UserRepository userRepository;
+
     private final RestaurantRepository restaurantRepository;
 
     private final AuthenticatedActorProvider actorProvider;
 
     private final OrderRequestHasher requestHasher;
+
     private final OrderMapper orderMapper;
+
+    private final TravelTimeCalculator travelTimeCalculator;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse createOrder(
             String idempotencyKey,
-            CreateOrderRequest request) {
+            CreateOrderRequest request
+    ) {
 
         actorProvider.requireRole(Role.CUSTOMER);
 
@@ -116,10 +123,16 @@ public class OrderService {
 
         Instant now = Instant.now();
 
-        Instant promisedAt = now.plus(
-                PROMISED_DELIVERY_MINUTES,
-                ChronoUnit.MINUTES
-        );
+        // Calculate the promised delivery time using
+        // the shared configurable travel-time model.
+        Instant promisedAt =
+                travelTimeCalculator.calculatePromisedAt(
+                        now,
+                        restaurant.getLatitude(),
+                        restaurant.getLongitude(),
+                        request.drop().lat(),
+                        request.drop().lng()
+                );
 
         UUID orderId = UUID.randomUUID();
 
@@ -208,7 +221,8 @@ public class OrderService {
 
     private OrderResponse handleExistingOrder(
             Order order,
-            String requestHash) {
+            String requestHash
+    ) {
 
         if (!order.getRequestHash().equals(requestHash)) {
 
@@ -230,7 +244,8 @@ public class OrderService {
     }
 
     private BigDecimal calculateTotal(
-            List<CreateOrderRequest.ItemRequest> items) {
+            List<CreateOrderRequest.ItemRequest> items
+    ) {
 
         BigDecimal total = BigDecimal.ZERO;
 
@@ -279,9 +294,11 @@ public class OrderService {
     }
 
     private void validateLocation(
-            CreateOrderRequest.LocationRequest location) {
+            CreateOrderRequest.LocationRequest location
+    ) {
 
         double latitude = location.lat();
+
         double longitude = location.lng();
 
         if (!Double.isFinite(latitude)

@@ -8,6 +8,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
+import com.tomato.live.common.event.RiderLocationChangedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.UUID;
 
@@ -17,6 +19,7 @@ import java.util.UUID;
 public class LocationController {
 
     private final LocationStore locationStore;
+    private final ApplicationEventPublisher eventPublisher;
 
     @PostMapping("/{riderId}/location")
     @PreAuthorize("""
@@ -38,6 +41,10 @@ public class LocationController {
                 riderId,
                 request.lat(),
                 request.lng()
+        );
+
+        eventPublisher.publishEvent(
+                new RiderLocationChangedEvent(riderId)
         );
 
         return ResponseEntity.noContent().build();

@@ -23,6 +23,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import com.tomato.live.common.event.OrderTrackingChangedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
 import java.util.List;
@@ -46,6 +48,8 @@ public class OfferService {
     private final LocationStore locationStore;
 
     private final OutboxService outboxService;
+
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public RiderOffersResponse getActiveOffers(UUID riderId) {
@@ -192,6 +196,10 @@ public class OfferService {
                 "Rider {} assigned to order {}",
                 riderId,
                 orderId
+        );
+
+        eventPublisher.publishEvent(
+                new OrderTrackingChangedEvent(order.getId())
         );
 
         return acceptanceResponse(

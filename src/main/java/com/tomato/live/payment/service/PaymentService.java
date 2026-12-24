@@ -14,6 +14,8 @@ import com.tomato.live.payment.repository.PaymentEventRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.tomato.live.common.event.OrderTrackingChangedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
 
@@ -27,6 +29,7 @@ public class PaymentService {
     private final PaymentEventRepository paymentEventRepository;
     private final OrderRepository orderRepository;
     private final OrderEventRepository orderEventRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public PaymentWebhookResponse processPayment(
@@ -112,6 +115,10 @@ public class PaymentService {
                                         : "Payment successfully verified and recorded"
                         )
                         .build()
+        );
+
+        eventPublisher.publishEvent(
+                new OrderTrackingChangedEvent(order.getId())
         );
 
         return new PaymentWebhookResponse(

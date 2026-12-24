@@ -102,25 +102,19 @@ tomato:
     outbox-poll-interval-ms: 500
     recovery-interval-ms: 10000
 
-  # Rider configuration
-  spring:
-    rabbitmq:
-      host: ${RABBITMQ_HOST:localhost}
-      port: ${RABBITMQ_PORT:5672}
-      username: ${RABBITMQ_USERNAME:tomato}
-      password: ${RABBITMQ_PASSWORD:tomato_dev_password}
-      virtual-host: /
-      publisher-confirm-type: correlated
-      publisher-returns: true
-      template:
-        mandatory: true
-      listener:
-        simple:
-          acknowledge-mode: manual
-          prefetch: 10
-          concurrency: 2
-          max-concurrency: 8
-          default-requeue-rejected: false
+  # ETA configuration
+  eta:
+    road-distance-multiplier: ${ETA_ROAD_DISTANCE_MULTIPLIER:1.3}
+    average-speed-kmph: ${ETA_AVERAGE_SPEED_KMPH:20.0}
+    preparation-minutes: ${ETA_PREPARATION_MINUTES:15}
+    assignment-minutes: ${ETA_ASSIGNMENT_MINUTES:5}
+
+  # Live tracking configuration
+  tracking:
+    worker-count: ${TRACKING_WORKER_COUNT:4}
+    queue-capacity: ${TRACKING_QUEUE_CAPACITY:1000}
+    heartbeat-interval-ms: ${TRACKING_HEARTBEAT_INTERVAL_MS:15000}
+    connection-timeout-ms: ${TRACKING_CONNECTION_TIMEOUT_MS:1800000}
 
   # JWT authentication configuration
   jwt:
