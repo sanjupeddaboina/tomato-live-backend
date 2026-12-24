@@ -2247,3 +2247,47 @@ until explicitly completed.
 26. Completed Maven build and regression verification successfully.
 
 **Known limitations:** Transport-level SSE closure was not independently confirmed. Proactive offline notifications, distributed SSE broadcasting and durable event replay are outside the current implementation scope. Evaluation-scale performance verification remains pending in Phase 9.
+
+### Phase 7 — AI Customer Support and Delay Classification
+
+Status: COMPLETED
+
+#### Implemented
+- Spring AI integration with Google Gemini.
+- Configurable Gemini 3.5 Flash Lite model.
+- Customer support endpoint: POST /api/support/ask.
+- Read-only AI tools:
+    - listMyOrders
+    - getOrder
+    - getOrderTimeline
+    - getDelayReason
+- Customer ownership and role-based authorization.
+- Backend-controlled, fact-based customer responses.
+- Customer-friendly status, ETA and delay explanations.
+- Evidence-based delay classification.
+- Admin delay report: GET /api/support/delays.
+- Deterministic fallback during AI provider failures.
+- AI tool execution and failure diagnostic logging.
+- Standardized request validation and error responses.
+
+### Verification
+- Customer support endpoint: PASS
+- Cross-customer access protection: PASS
+- Unauthorized role protection: PASS
+- Request validation: PASS
+- Order history and recent orders: PASS
+- Delay classification tests: PASS
+- Dispatch concurrency regression tests: PASS
+- AI provider fallback: PASS
+- Gemini tool execution: PASS
+- Prompt-injection response test: PASS
+- Maven clean verify: BUILD SUCCESS
+
+### Known Limitations
+- External AI provider availability and quotas.
+- Future model compatibility requires verification.
+- Prompt-injection testing is not exhaustive.
+- Full-scale performance verification remains in Phase 9.
+
+### Next Phase
+Phase 8 — Bonus Features and Advanced Optimizations.

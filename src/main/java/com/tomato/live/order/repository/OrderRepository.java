@@ -28,6 +28,17 @@ public interface OrderRepository
             String idempotencyKey
     );
 
+    // Retrieve a specific order belonging to a customer.
+    Optional<Order> findByIdAndCustomer_Id(
+            UUID orderId,
+            UUID customerId
+    );
+
+    // Retrieve a bounded list of recent customer orders.
+    List<Order> findTop20ByCustomer_IdOrderByCreatedAtDescIdDesc(
+            UUID customerId
+    );
+
     List<Order> findByCustomer_IdOrderByCreatedAtDesc(
             UUID customerId
     );
@@ -148,4 +159,9 @@ public interface OrderRepository
             SELECT clock_timestamp()
             """, nativeQuery = true)
     Instant getDatabaseTime();
+
+    List<Order> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(
+            Instant from,
+            Instant to
+    );
 }

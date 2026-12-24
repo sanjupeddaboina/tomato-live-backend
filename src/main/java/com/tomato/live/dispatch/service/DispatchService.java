@@ -10,7 +10,9 @@ import com.tomato.live.order.entity.OrderEvent;
 import com.tomato.live.order.enums.OrderStatus;
 import com.tomato.live.order.repository.OrderEventRepository;
 import com.tomato.live.order.repository.OrderRepository;
+
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,18 @@ import java.util.UUID;
 @Slf4j
 @Service
 public class DispatchService {
+
+    private static final String NO_RIDER_AVAILABLE =
+            "NO_RIDER_AVAILABLE";
+
+    private static final String RIDER_BECAME_UNAVAILABLE =
+            "RIDER_BECAME_UNAVAILABLE";
+
+    private static final String DISPATCH_ROUND_EXHAUSTED =
+            "DISPATCH_ROUND_EXHAUSTED";
+
+    private static final long EVIDENCE_RECORDING_INTERVAL_SECONDS =
+            30L;
 
     private final OrderRepository orderRepository;
 
@@ -107,6 +121,7 @@ public class DispatchService {
                 orderId,
                 OfferStatus.PENDING
         )) {
+
             return;
         }
 
@@ -124,11 +139,22 @@ public class DispatchService {
                         )
                 );
 
+        // Track why this dispatch attempt could not
+        // successfully create a rider offer.
+        boolean skippedPreviouslyOfferedRider = false;
+
+        boolean encounteredUntriedRider = false;
+
         for (UUID riderId : nearbyRiders) {
 
             if (previouslyOfferedRiders.contains(riderId)) {
+
+                skippedPreviouslyOfferedRider = true;
+
                 continue;
             }
+
+            encounteredUntriedRider = true;
 
             if (!locationStore.isOnline(riderId)) {
                 continue;
@@ -154,6 +180,13 @@ public class DispatchService {
                     );
                 }
 
+                recordDispatchEvidence(
+                        order,
+                        RIDER_BECAME_UNAVAILABLE,
+                        "Reserved rider became unavailable "
+                                + "before offer creation"
+                );
+
                 // Avoid holding several rider locks while
                 // searching for another rider.
                 scheduleRetry(order);
@@ -164,6 +197,27 @@ public class DispatchService {
             createOffer(order, riderId);
 
             return;
+        }
+
+        // Record the reason before scheduling another attempt.
+        if (skippedPreviouslyOfferedRider
+                && !encounteredUntriedRider) {
+
+            recordDispatchEvidence(
+                    order,
+                    DISPATCH_ROUND_EXHAUSTED,
+                    "Nearby riders have already been offered "
+                            + "this order in the current round"
+            );
+
+        } else {
+
+            recordDispatchEvidence(
+                    order,
+                    NO_RIDER_AVAILABLE,
+                    "No eligible untried rider was available "
+                            + "during this dispatch attempt"
+            );
         }
 
         // Allow previously offered riders to become
@@ -251,6 +305,51 @@ public class DispatchService {
                 "Dispatch retry scheduled for order {} at {}",
                 order.getId(),
                 order.getNextDispatchAt()
+        );
+    }
+
+    private void recordDispatchEvidence(
+            Order order,
+            String eventType,
+            String description
+    ) {
+
+        // The order is already pessimistically locked
+        // by dispatchOrder().
+
+        OrderEvent latestEvent =
+                orderEventRepository
+                        .findFirstByOrder_IdOrderByCreatedAtDescIdDesc(
+                                order.getId()
+                        )
+                        .orElse(null);
+
+        if (latestEvent != null
+                && eventType.equals(latestEvent.getEventType())
+                && latestEvent.getCreatedAt() != null) {
+
+            Instant now = Instant.now();
+
+            Instant nextEvidenceAt =
+                    latestEvent.getCreatedAt()
+                            .plusSeconds(
+                                    EVIDENCE_RECORDING_INTERVAL_SECONDS
+                            );
+
+            // Suppress repeated identical evidence only
+            // within the configured recording interval.
+            if (now.isBefore(nextEvidenceAt)) {
+
+                return;
+            }
+        }
+
+        // Record the first observation, a changed reason,
+        // or a repeated observation after the interval.
+        recordDispatchEvent(
+                order,
+                eventType,
+                description
         );
     }
 
