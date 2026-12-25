@@ -308,6 +308,7 @@ class DispatchConcurrencyIntegrationTest {
             competingOrders.add(createReadyOrder());
         }
 
+        // Stage 1: Concurrent initial dispatch attempts.
         runConcurrently(
                 10,
                 index -> dispatchService.dispatchOrder(
@@ -315,20 +316,72 @@ class DispatchConcurrencyIntegrationTest {
                 )
         );
 
-        int activeLoad = getActiveLoad();
+        int initialActiveLoad = getActiveLoad();
 
-        assertTrue(activeLoad <= 2);
+        assertTrue(initialActiveLoad >= 1);
+        assertTrue(initialActiveLoad <= 2);
+
+        assertEquals(
+                initialActiveLoad,
+                count("""
+                    SELECT COUNT(*)
+                    FROM rider_offers
+                    WHERE rider_id = ?
+                      AND status = 'PENDING'
+                    """, riderId)
+        );
+
+        // Stage 2: Make scheduled retries eligible.
+        // The test controls retry timing because background
+        // dispatch processing is disabled or mocked.
+        for (UUID orderId : competingOrders) {
+
+            jdbcTemplate.update("""
+                UPDATE orders
+                SET next_dispatch_at = clock_timestamp()
+                WHERE id = ?
+                  AND status = 'READY'
+                  AND rider_id IS NULL
+                  AND next_dispatch_at IS NOT NULL
+                """, orderId);
+        }
+
+        // Execute eligible retries sequentially so that
+        // temporary row-lock contention cannot hide
+        // unused rider capacity.
+        for (UUID orderId : competingOrders) {
+
+            dispatchService.dispatchOrder(orderId);
+
+            int currentLoad = getActiveLoad();
+
+            assertTrue(currentLoad >= 0);
+            assertTrue(currentLoad <= 2);
+
+            assertEquals(
+                    currentLoad,
+                    count("""
+                        SELECT COUNT(*)
+                        FROM rider_offers
+                        WHERE rider_id = ?
+                          AND status = 'PENDING'
+                        """, riderId)
+            );
+        }
+
+        // Stage 3: Verify final capacity utilization.
+        int activeLoad = getActiveLoad();
 
         assertEquals(2, activeLoad);
 
         assertEquals(
                 2,
                 count("""
-                        SELECT COUNT(*)
-                        FROM rider_offers
-                        WHERE rider_id = ?
-                          AND status = 'PENDING'
-                        """, riderId)
+                    SELECT COUNT(*)
+                    FROM rider_offers
+                    WHERE rider_id = ?
+                      AND status = 'PENDING'
+                    """, riderId)
         );
 
         int waitingOrders = 0;
@@ -336,13 +389,13 @@ class DispatchConcurrencyIntegrationTest {
         for (UUID orderId : competingOrders) {
 
             waitingOrders += count("""
-                    SELECT COUNT(*)
-                    FROM orders
-                    WHERE id = ?
-                      AND status = 'READY'
-                      AND rider_id IS NULL
-                      AND next_dispatch_at IS NOT NULL
-                    """, orderId);
+                SELECT COUNT(*)
+                FROM orders
+                WHERE id = ?
+                  AND status = 'READY'
+                  AND rider_id IS NULL
+                  AND next_dispatch_at IS NOT NULL
+                """, orderId);
         }
 
         assertEquals(8, waitingOrders);

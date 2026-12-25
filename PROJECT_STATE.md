@@ -1,4 +1,7 @@
+```
 # Tomato Live — Backend Project State
+
+Last updated: 25 December 2026. Phase 8 implementation and live functional/advanced verification complete; final Git checkpoint and latest Maven confirmation pending.
 
 ## 1. Project Overview
 
@@ -48,20 +51,18 @@ within a city.
 | Location Storage | Redis GEO |
 | Message Broker | RabbitMQ |
 | Real-time Tracking | Server-Sent Events (SSE) |
-| AI Integration | Spring AI (Planned) |
+| AI Integration | Spring AI / Google Gemini |
 | API Documentation | OpenAPI / Swagger (Planned) |
 | Build Tool | Maven |
 | Containerization | Docker |
 | Local Infrastructure | Docker Compose |
 | Version Control | Git and GitHub |
 | API Testing | Postman |
-| Automated Testing | JUnit / Spring Boot Test |
-| Integration Testing | Testcontainers (Planned) |
+| Automated Testing | JUnit / Spring Boot Test / Mockito |
+| Integration Testing | Local PostgreSQL and Redis integration tests; Testcontainers not adopted |
 | Monitoring | Spring Boot Actuator |
 
-Spring AI, OpenAPI and Testcontainers dependencies will be
-introduced only after verifying compatibility with the
-existing Java and Spring Boot versions.
+Spring AI is implemented. OpenAPI compatibility and any additional test dependencies must be verified before adoption.
 
 ---
 
@@ -96,201 +97,47 @@ Git checkpoint rules:
 
 ## 4. Mandatory Requirements
 
-### M1 — Authentication and Authorization
+| Requirement | Implementation | Verification / remaining work |
+|---|---|---|
+| M1 — Authentication and authorization | JWT, RBAC, BCrypt, validation, actor registration and evaluation provisioning implemented | Core authentication and provisioning passed; comprehensive endpoint, ownership and JWT negative tests remain in Phase 9 |
+| M2 — Order management | Creation, customer-scoped idempotency, SHA-256 fingerprint, items, totals, lifecycle, cancellation, retrieval, events and locking implemented | Functional idempotency and lifecycle passed; concurrent creation coverage to audit |
+| M3 — Rider location | Redis GEO, atomic location/last-seen writes, nearest lookup, 60-second offline threshold, cleanup and ownership implemented | Seven location integration tests passed; 100 moving riders pending |
+| M4 — Asynchronous dispatch | RabbitMQ, outbox, offers, 30-second expiration, retries, recovery, locking and capacity enforcement implemented | Three concurrency tests and broker recovery passed; evaluation-scale invariants pending |
+| M5 — Live tracking and ETA | SSE snapshots, status/location events, heartbeat, cleanup, authorization and dynamic ETA implemented | Functional tracking and numerical ETA passed; load verification pending |
+| M6 — Payment webhook | Raw-body HMAC-SHA256, timestamp checks, event idempotency, amount checks, payment prerequisite and refund-required handling implemented | Eight security scenarios previously verified; concurrent payment tests pending |
+| M7 — AI support | Spring AI/Gemini, read-only tools, ownership, grounded responses, fallback and operations delay report implemented | Tool execution, fallback and prompt-injection scenario passed; not exhaustive |
 
-- [x] Customer role
-- [x] Restaurant role
-- [x] Rider role
-- [x] Admin role
-- [x] JWT authentication implementation
-- [x] Role-based authorization foundation
-- [x] BCrypt password hashing
-- [x] Request validation
-- [x] Consistent error response structure
-- [x] Customer registration and login
-- [x] Restaurant registration and login
-- [x] Rider registration and login
-- [x] Public admin registration restriction implemented
-- [ ] Evaluation actor provisioning
-- [ ] Complete endpoint-level authorization verification
-- [ ] Complete resource ownership verification
-- [ ] Automated authentication and authorization tests
-
-Status: IMPLEMENTED FOUNDATION — VERIFICATION IN PROGRESS
-
-### M2 — Order Management
-
-- [ ] Order creation
-- [ ] Idempotency-Key header support
-- [ ] Duplicate order prevention
-- [ ] Request payload fingerprinting
-- [ ] Order item management
-- [ ] Order total calculation
-- [ ] Order status management
-- [ ] Legal state transition enforcement
-- [ ] Order cancellation
-- [ ] Order details API
-- [ ] Order ownership validation
-- [ ] Order event history
-- [ ] Concurrent order update protection
-
-Status: PENDING
-
-### M3 — Rider Location Management
-
-- [ ] Rider location update API
-- [ ] Redis GEO integration
-- [ ] Efficient location writes
-- [ ] Rider last-seen timestamp tracking
-- [ ] Location updates approximately every 5 seconds
-- [ ] Rider online/offline detection
-- [ ] Offline detection after 60 seconds
-- [ ] Nearest rider lookup
-- [ ] Stale rider exclusion
-- [ ] Location ownership validation
-- [ ] Atomic location and last-seen updates
-
-Status: PENDING
-
-### M4 — Asynchronous Rider Dispatch
-
-- [ ] RabbitMQ exchange configuration
-- [ ] Dispatch queue configuration
-- [ ] Asynchronous dispatch worker
-- [ ] Transactional outbox
-- [ ] Nearest available rider selection
-- [ ] Configurable search radius
-- [ ] Rider capacity enforcement
-- [ ] Rider offer creation
-- [ ] Offer acceptance API
-- [ ] Offer listing API
-- [ ] 30-second offer expiration
-- [ ] Automatic offer reassignment
-- [ ] Late acceptance rejection
-- [ ] Duplicate assignment prevention
-- [ ] Concurrent acceptance protection
-- [ ] Idempotent message processing
-- [ ] Retry and dead-letter handling
-- [ ] Recovery of expired or interrupted dispatch operations
-
-Status: PENDING
-
-### M5 — Real-Time Tracking and ETA
-
-- [ ] SSE tracking endpoint
-- [ ] Initial tracking snapshot
-- [ ] Order status events
-- [ ] Rider location events
-- [ ] Estimated delivery time calculation
-- [ ] ETA updates during delivery
-- [ ] SSE heartbeat
-- [ ] Connection cleanup
-- [ ] Tracking authorization
-- [ ] Tracking resource ownership validation
-
-Status: PENDING
-
-### M6 — Payment Webhook
-
-- [ ] Payment webhook endpoint
-- [ ] Raw request body signature verification
-- [ ] HMAC-SHA256 signature validation
-- [ ] Constant-time signature comparison
-- [ ] Timestamp validation
-- [ ] Replay protection
-- [ ] Payment event idempotency
-- [ ] Payment amount verification
-- [ ] Payment event persistence
-- [ ] Payment status management
-- [ ] Prevent order acceptance before successful payment
-- [ ] Concurrent payment event protection
-- [ ] Cancelled order payment handling
-
-Status: PENDING
-
-### M7 — AI-Powered Customer Support
-
-- [ ] Customer support endpoint
-- [ ] Spring AI integration
-- [ ] Read-only backend tool calling
-- [ ] Order status retrieval
-- [ ] Order timeline retrieval
-- [ ] Delay reason classification
-- [ ] Customer ownership enforcement
-- [ ] Grounded AI responses
-- [ ] Deterministic fallback responses
-- [ ] Operations delay classification
-
-Status: PENDING
+Implementation status is not equivalent to exhaustive verification. Preserve exact evaluator contracts in Section 16.
 
 ---
 
 ## 5. Good-to-Have Requirements
 
-### G1 — Automated Integration Tests
+### G1 — Automated integration tests
+- [x] Concurrent dispatch and offer acceptance, duplicate assignment prevention and capacity tests.
+- [x] Redis location and rate-limit integration tests.
+- [x] Manual offer expiration, late acceptance, payment signature/replay and broker recovery checks.
+- [ ] Audit remaining automated authentication, authorization, payment concurrency, order idempotency concurrency, rollback and message redelivery coverage in Phase 9.
 
-- [ ] Concurrent rider acceptance tests
-- [ ] Duplicate assignment prevention tests
-- [ ] Rider capacity concurrency tests
-- [ ] Offer expiration tests
-- [ ] Late acceptance tests
-- [ ] Payment signature tests
-- [ ] Payment replay tests
-- [ ] Order idempotency tests
-- [ ] Authentication and authorization tests
-- [ ] Transaction rollback tests
-- [ ] Message redelivery tests
-- [ ] Dispatch recovery tests
+### G2 — Load simulation
+- [x] Functional simulator and advanced verification scripts.
+- [ ] 200 orders with 100 moving riders; concurrent location updates, order creation, offer acceptance and delivery lifecycle.
+- [ ] Dispatch latency, duplicate assignments, capacity violations and result reporting under load.
 
-Status: PENDING
-
-### G2 — Load Simulation
-
-- [ ] Simulator for 200 orders
-- [ ] Simulator for 100 moving riders
-- [ ] Concurrent location updates
-- [ ] Concurrent order creation
-- [ ] Automated offer acceptance
-- [ ] Delivery lifecycle simulation
-- [ ] Dispatch latency measurement
-- [ ] Capacity violation detection
-- [ ] Duplicate assignment detection
-- [ ] Simulation result reporting
-
-Status: PENDING
+The functional simulator is not the completed load simulator.
 
 ---
 
 ## 6. Bonus Requirements
 
-### B1 — Order Batching
+### B1 — Order batching
+Implemented and functionally verified: at most two compatible paid READY orders from the same restaurant, with estimated road-distance separation at most 2 km and additional delivery delay at most 300 seconds (configurable). Capacity is reserved atomically. Both pickups precede delivery; delivery order is enforced. ETA and tracking reflect both active orders. Actual promised-deadline optimization is not independently established.
 
-- [ ] Assign compatible orders to the same rider
-- [ ] Maximum two orders per batch
-- [ ] Nearby pickup and drop-off evaluation
-- [ ] Rider capacity validation
-- [ ] Delivery deadline consideration
-- [ ] Avoid excessive delivery delays
+### B2 — Surge-aware assignment
+Implemented: local waiting demand divided by available effective rider slots; default threshold 1.0. Normal demand preserves nearest-first order; surge prioritizes partially occupied riders with available capacity, preserving distance order within priority. Compatibility and capacity checks remain mandatory. Unit tests and live surge scenario passed. Strict longest-waiting-first scheduling is not implemented as a separate policy; exact live candidate ordering was not independently captured.
 
-### B2 — Surge-Aware Assignment
-
-- [ ] Identify high-demand delivery zones
-- [ ] Identify rider availability by zone
-- [ ] Prioritize long-waiting orders
-- [ ] Demand-aware dispatch scheduling
-- [ ] Preserve nearest eligible rider selection
-
-### B3 — Rate Limiting
-
-- [ ] Redis-based rate limiting
-- [ ] Atomic token bucket or equivalent implementation
-- [ ] Authentication endpoint protection
-- [ ] Rider location endpoint protection
-- [ ] Order creation endpoint protection
-- [ ] AI support endpoint protection
-- [ ] Consistent HTTP 429 responses
-
-All bonus requirements are currently PENDING.
+### B3 — Rate limiting
+Implemented: Redis Lua atomic fixed-window counters, endpoint-specific limits, authenticated identity or IP keys, HTTP 429 and Retry-After. Four Redis integration tests and HTTP limit enforcement passed. Failure policy differs by endpoint. Evaluation workload limits require review in Phase 9.
 
 ---
 
@@ -375,6 +222,8 @@ Multi-instance event distribution is a future scaling concern.
 ---
 
 ## 8. Project Package Structure
+
+Design reference retained from earlier phases; current implementation and verification status are in Sections 4–6, 25, 28 and 36.
 
 Base package:
 
@@ -557,10 +406,16 @@ Supported environment variables:
 - JWT_SECRET
 - EVAL_ENABLED
 
-Planned environment variables:
+Additional implemented environment variables:
 
 - PAYMENT_WEBHOOK_SECRET
-- AI provider configuration and credentials
+- GEMINI_API_KEY
+- GEMINI_MODEL
+- RATE_LIMIT_ENABLED and endpoint-specific RATE_LIMIT_* settings
+- BATCH_MAX_DROP_DISTANCE_KM
+- BATCH_MAX_ADDITIONAL_DELAY_SECONDS
+- SURGE_ENABLED
+- SURGE_DEMAND_CAPACITY_RATIO
 
 JWT_SECRET requirements:
 
@@ -625,11 +480,13 @@ V2__add_user_phone_number.sql
 
 Status: APPLIED AND VERIFIED
 
-Current verified Flyway schema version: 2
+Historical actor checkpoint: schema version 2. Current implementation includes V3 orders/items/events, V4 payment_events and V5 rider offers/outbox/dispatch scheduling. Phase 8 introduced no new migration.
 
 ---
 
 ## 12. Current Database Schema
+
+Design reference retained from earlier phases; current implementation and verification status are in Sections 4–6, 25, 28 and 36.
 
 ### users
 
@@ -727,8 +584,7 @@ ADMIN
 - Perform permitted administrative operations.
 - Public admin registration is forbidden.
 
-Role-specific order, rider and support permissions are
-planned and must be implemented with their respective APIs.
+Role-specific order, rider and support permissions are implemented; comprehensive authorization verification remains in Phase 9.
 
 ### JWT Configuration
 
@@ -963,7 +819,7 @@ Requirements:
 - Generate locations near the requested coordinates.
 - Avoid exposing passwords or signing secrets.
 
-Status: PENDING
+Status: IMPLEMENTED; provisioning verified.
 
 ### Rider Offer Listing
 
@@ -983,7 +839,7 @@ Response structure:
 Expired, cancelled or accepted offers must not appear as
 active pending offers.
 
-Status: PENDING
+Status: IMPLEMENTED; functional offer listing verified.
 
 ### Payment Webhook
 
@@ -1017,7 +873,7 @@ through deployment configuration.
 
 Do not hardcode the webhook secret into Java source code.
 
-Status: PENDING
+Status: IMPLEMENTED; signed payment and security scenarios verified.
 
 ### Order Response
 
@@ -1033,6 +889,8 @@ with the evaluation contract.
 ---
 
 ## 17. Order Lifecycle
+
+Design reference retained from earlier phases; current implementation and verification status are in Sections 4–6, 25, 28 and 36.
 
 Planned order statuses:
 
@@ -1080,11 +938,13 @@ Payment verification and restaurant acceptance should remain
 distinct operations unless the evaluation contract explicitly
 requires automatic order acceptance after payment.
 
-This behavior must be finalized before Phase 2 implementation.
+Implemented behavior: payment verification and restaurant acceptance remain separate operations.
 
 ---
 
 ## 18. Order Idempotency
+
+Design reference retained from earlier phases; current implementation and verification status are in Sections 4–6, 25, 28 and 36.
 
 Order creation must support the Idempotency-Key header.
 
@@ -1114,6 +974,8 @@ A production system would require server-controlled pricing.
 
 ## 19. Rider Location Design
 
+Design reference retained from earlier phases; current implementation and verification status are in Sections 4–6, 25, 28 and 36.
+
 Redis GEO will store rider coordinates.
 
 A Redis sorted set will track rider last-seen timestamps.
@@ -1138,6 +1000,8 @@ submitted a fresh location update.
 ---
 
 ## 20. Rider Dispatch Design
+
+Design reference retained from earlier phases; current implementation and verification status are in Sections 4–6, 25, 28 and 36.
 
 Default search radius: 5 km
 
@@ -1220,11 +1084,13 @@ active_load < capacity
 - Idempotent message consumers.
 - Scheduled recovery of interrupted dispatch operations.
 
-All dispatch functionality remains planned.
+Dispatch functionality is implemented; see Phase 5 and Phase 8 records. Automatic reassignment of an already assigned offline rider is not established.
 
 ---
 
 ## 21. Real-Time Tracking and ETA
+
+Design reference retained from earlier phases; current implementation and verification status are in Sections 4–6, 25, 28 and 36.
 
 Tracking endpoint:
 
@@ -1269,6 +1135,8 @@ ETA must never be presented as a guaranteed delivery time.
 
 ## 22. Payment Security
 
+Design reference retained from earlier phases; current implementation and verification status are in Sections 4–6, 25, 28 and 36.
+
 Payment webhook verification must use the original raw
 request body.
 
@@ -1311,6 +1179,8 @@ scope.
 ---
 
 ## 23. AI Customer Support Design
+
+Design reference retained from earlier phases; current implementation and verification status are in Sections 4–6, 25, 28 and 36.
 
 Endpoint:
 
@@ -1408,8 +1278,8 @@ JwtAccessDeniedHandler
 | 403 | Forbidden operation |
 | 404 | Resource not found |
 | 409 | Resource or concurrency conflict |
-| 422 | Idempotency payload mismatch (planned) |
-| 429 | Rate limit exceeded (planned) |
+| 422 | Idempotency payload mismatch |
+| 429 | Rate limit exceeded |
 | 500 | Unexpected internal failure |
 
 Raw SQL errors, stack traces and sensitive information
@@ -1426,178 +1296,52 @@ as required.
 
 ## 25. Development Roadmap
 
-### Phase 0 — Project Initialization
+The earlier roadmap combined payments with orders; the actual implementation split payments into Phase 3. The authoritative numbering is below and in Section 36.
 
-- [x] 0.1 — Development environment verification
-- [x] 0.2 — Spring Boot project initialization
-- [x] 0.3 — Docker Compose infrastructure
-- [x] 0.4 — Maven dependency configuration
-- [x] 0.5 — Application configuration
-- [x] 0.6 — Modular package structure
-- [x] 0.7 — GitHub repository and project state tracking
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Infrastructure | Complete |
+| 1 | Authentication and actors | Implemented; remaining security audit in Phase 9 |
+| 2 | Orders | Complete; concurrency audit pending |
+| 3 | Payments | Complete; concurrent payment tests pending |
+| 4 | Redis GEO and location | Complete |
+| 5 | Asynchronous dispatch | Complete; remaining authorization and load audit pending |
+| 6 | Tracking and ETA | Complete |
+| 7 | AI support | Complete |
+| 8 | Bonus features and advanced optimizations | Implementation and live verification complete; final checkpoint pending |
+| 9 | Comprehensive testing and simulation | Next |
+| 10 | Documentation and deployment | Pending |
 
-Status: COMPLETED
+### Phase 9 checklist
+- [ ] 9.1 Audit original mandatory, good-to-have and bonus requirements.
+- [ ] 9.2 Complete outstanding security and authorization verification, including concurrent payment and order creation where needed.
+- [ ] 9.3 Reuse existing dispatch concurrency tests; close genuine coverage gaps.
+- [ ] 9.4 Implement scalable load simulator.
+- [ ] 9.5 Simulate 200 orders with 100 moving riders.
+- [ ] 9.6 Verify evaluation workload: 300 orders within two minutes, 100 riders.
+- [ ] 9.7 Verify zero duplicate assignments.
+- [ ] 9.8 Verify zero capacity violations.
+- [ ] 9.9 Measure tracking, ETA and dispatch latency under load.
+- [ ] 9.10 Fix demonstrated defects and assess retry accumulation/rate-limit compatibility.
+- [ ] 9.11 Final regression and Git checkpoint.
 
-### Phase 1 — Authentication and Actor Management
-
-- [x] 1.1 — Flyway actor database migrations
-- [x] 1.2 — Role enumeration
-- [x] 1.3 — Actor JPA entities
-- [x] 1.4 — Actor repositories
-- [x] 1.5 — Global exception handling
-- [x] 1.6 — Request validation
-- [x] 1.7 — JWT authentication
-- [x] 1.8 — Role-based authorization implementation
-- [x] 1.9 — Authentication and actor registration APIs
-- [ ] 1.10 — Evaluation actor provisioning API
-- [ ] 1.11 — Automated integration and security testing
-
-Status: IN PROGRESS
-
-#### Phase 1.9 — Detailed Progress
-
-- [x] 1.9.1 — Authentication service
-- [x] 1.9.2 — Customer registration
-- [x] 1.9.3 — Restaurant registration
-- [x] 1.9.4 — Rider registration
-- [x] 1.9.5 — Login and JWT generation
-- [x] 1.9.6 — Authentication controller
-- [x] 1.9.7 — Authentication exception handling
-- [ ] 1.9.8 — Complete manual API verification
-
-Implementation is complete.
-
-13 of 18 manual verification checks are explicitly confirmed.
-
-Five remaining checks require confirmation.
-
-#### Phase 1.10 — Evaluation Actor Provisioning
-
-- [ ] 1.10.1 — Evaluation configuration and feature flag
-- [ ] 1.10.2 — Evaluation request DTO
-- [ ] 1.10.3 — Evaluation response DTOs
-- [ ] 1.10.4 — Actor provisioning service
-- [ ] 1.10.5 — Evaluation controller
-- [ ] 1.10.6 — Security configuration integration
-- [ ] 1.10.7 — Build and API testing
-
-### Phase 2 — Order Management and Payments
-
-- [ ] Order database migration
-- [ ] Order status enumeration
-- [ ] Order entities
-- [ ] Order repositories
-- [ ] Order request and response DTOs
-- [ ] Order creation
-- [ ] Order idempotency
-- [ ] Order lifecycle management
-- [ ] Order cancellation
-- [ ] Order event history
-- [ ] Payment database migration
-- [ ] Payment webhook signature verification
-- [ ] Payment idempotency
-- [ ] Payment business rules
-- [ ] Transactional outbox
-- [ ] Order and payment API testing
-
-### Phase 3 — Rider Location Management
-
-- [ ] Redis configuration
-- [ ] Location request validation
-- [ ] Redis GEO integration
-- [ ] Location update service
-- [ ] Location controller
-- [ ] Last-seen tracking
-- [ ] Offline rider detection
-- [ ] Nearest rider search
-- [ ] Location API testing
-
-### Phase 4 — Asynchronous Dispatch
-
-- [ ] RabbitMQ configuration
-- [ ] Dispatch database migration
-- [ ] Offer entities and repositories
-- [ ] Dispatch event publishing
-- [ ] Dispatch worker
-- [ ] Rider selection
-- [ ] Atomic capacity reservation
-- [ ] Offer creation
-- [ ] Offer listing
-- [ ] Offer acceptance
-- [ ] Offer expiration
-- [ ] Automatic reassignment
-- [ ] Retry and dead-letter handling
-- [ ] Recovery mechanisms
-- [ ] Dispatch concurrency testing
-
-### Phase 5 — Real-Time Tracking
-
-- [ ] Tracking DTOs
-- [ ] SSE connection management
-- [ ] Tracking authorization
-- [ ] Initial order snapshot
-- [ ] Order status events
-- [ ] Rider location events
-- [ ] ETA calculation
-- [ ] Heartbeat and cleanup
-- [ ] Tracking API testing
-
-### Phase 6 — AI Customer Support
-
-- [ ] Compatible Spring AI dependency
-- [ ] AI provider configuration
-- [ ] Support request and response DTOs
-- [ ] Read-only order tools
-- [ ] Delay classification
-- [ ] AI support service
-- [ ] Support controller
-- [ ] Ownership enforcement
-- [ ] Fallback handling
-- [ ] AI support testing
-
-### Phase 7 — Bonus Features
-
-- [ ] Order batching
-- [ ] Surge-aware dispatch
-- [ ] Redis-based rate limiting
-- [ ] Bonus feature testing
-
-### Phase 8 — Comprehensive Testing and Simulation
-
-- [ ] Unit tests
-- [ ] Integration tests
-- [ ] Authentication tests
-- [ ] Authorization tests
-- [ ] Database constraint tests
-- [ ] Concurrent order creation tests
-- [ ] Concurrent rider assignment tests
-- [ ] Rider capacity tests
-- [ ] Payment replay tests
-- [ ] Dispatch recovery tests
-- [ ] Broker failure tests
-- [ ] Simulator implementation
-- [ ] Load testing
-- [ ] Performance analysis
-
-### Phase 9 — Documentation and Deployment
-
-- [ ] OpenAPI dependency integration
-- [ ] Swagger documentation
-- [ ] Required /docs endpoint
-- [ ] README documentation
-- [ ] Production Dockerfile
-- [ ] Production configuration
-- [ ] Secret management
-- [ ] Deployment
-- [ ] Public endpoint verification
-- [ ] Evaluation contract verification
-- [ ] Final load testing
-- [ ] Hackathon walkthrough preparation
-- [ ] Final GitHub checkpoint
+### Phase 10 checklist
+- [ ] 10.1 OpenAPI and required `/docs` endpoint.
+- [ ] 10.2 Production Dockerfile.
+- [ ] 10.3 Production Compose configuration.
+- [ ] 10.4 Environment variables and secret management.
+- [ ] 10.5 GitHub Actions CI/CD.
+- [ ] 10.6 Public deployment.
+- [ ] 10.7 Evaluation hooks and contracts.
+- [ ] 10.8 Deployed API and tracking verification.
+- [ ] 10.9 README and architecture documentation.
+- [ ] 10.10 Postman export and environment template.
+- [ ] 10.11 Demo and walkthrough.
+- [ ] 10.12 Final audit and submission.
 
 ---
 
-## 26. Latest Manual Authentication Test Results
+## 26. Historical Manual Authentication Test Results
 
 Date: 22 December 2026
 
@@ -1634,7 +1378,7 @@ the latest authentication implementation.
 
 ---
 
-## 27. Verified Database Results
+## 27. Historical Actor Database Verification (Phase 1)
 
 Users table:
 
@@ -1673,25 +1417,24 @@ These are synthetic local development records.
 
 ---
 
-## 28. Latest Build Verification
+## 28. Latest Build and Verification Evidence
 
-Command:
+Archived Phase 8 Maven `clean verify`: 64 tests passed, zero failures. Latest post-script-replacement Maven execution has not been explicitly confirmed in conversation.
 
-mvn clean verify
+| Test class | Passed |
+|---|---:|
+| TomatoLiveApplicationTests | 1 |
+| BatchCompatibilityServiceTest | 7 |
+| BatchDeliveryServiceTest | 8 |
+| DispatchConcurrencyIntegrationTest | 3 |
+| SurgeAssignmentServiceTest | 6 |
+| LocationStoreIntegrationTest | 7 |
+| RateLimitServiceIntegrationTest | 4 |
+| DelayClassifierTest | 21 |
+| SupportOrderServiceTest | 7 |
+| Total | 64 |
 
-Result:
-
-BUILD SUCCESS
-
-Verified after introducing the test-only JWT configuration.
-
-The existing contextLoads test passed without requiring
-manual JWT environment configuration in the Maven terminal.
-
-This verifies application context initialization.
-
-It does not establish complete functional, concurrency,
-security or load test coverage.
+25 December 2026: functional verification PASS (14/14, 60.20 seconds), all five orders DELIVERED, cleanup 5/5. Advanced verification PASS (29.76 seconds). Earlier numerical ETA checks matched 182, 286 and 105 seconds. These results do not establish evaluation-scale throughput.
 
 ---
 
@@ -1783,29 +1526,17 @@ Status: REGISTRATION SUCCESSFULLY VERIFIED
 
 ## 30. Pending Technical Verification
 
-- Confirm the five remaining manual authentication checks.
-- Concurrent duplicate account registration.
-- JWT signature tampering rejection.
-- JWT expiration rejection.
-- JWT required claim validation tests.
-- Role-based endpoint authorization.
-- Resource ownership enforcement.
-- Authentication timing and rate limiting protection.
-- Reusable integration test configuration.
-- Test infrastructure isolation.
-- Internal diagnostic logging.
-- Production management endpoint restrictions.
-- Feature-specific exception handling.
-- Spring AI dependency compatibility.
-- OpenAPI dependency compatibility.
-- Testcontainers dependency compatibility.
-- Evaluation actor provisioning contract.
-- Full order, payment and dispatch implementation.
-- Full simulator and load testing.
-- Production deployment.
+- Remaining historical authentication confirmations and comprehensive endpoint/ownership/JWT negative coverage.
+- Concurrent duplicate registration, order creation and payment processing where coverage is missing.
+- Unauthorized offer acceptance scenarios T5.1–T5.3.
+- Test isolation, retry-event accumulation and evaluation rate-limit compatibility.
+- 200-order/100-rider simulator and 300-order/two-minute evaluation workload.
+- Database-level capacity and assignment invariants under load.
+- Production management endpoint restrictions, OpenAPI compatibility and deployment.
+- Historical failed-run synthetic orders: latest successful functional run resolved all its own orders; global database cleanup is not asserted.
+- Confirm latest Maven regression and Phase 8 Git checkpoint.
 
-No unimplemented or untested requirement should be marked
-as fully completed.
+Do not repeat already successful functional tests without a relevant change or demonstrated defect.
 
 ---
 
@@ -1969,108 +1700,17 @@ a feature fully verified.
 
 ## 34. Current Project Status
 
-Phase 0:
+Phases 0–7: implemented, with outstanding cross-cutting verification recorded in Phase 9.
 
-COMPLETED
+Phase 8: production implementation complete; 64 archived Maven tests passed; latest functional and advanced scripts passed. `.gitignore` updated to exclude Python caches. Final Maven confirmation, staged secret review and Git checkpoint pending.
 
-Phase 1:
-
-IN PROGRESS
-
-Authentication implementation:
-
-COMPLETED
-
-Authentication manual verification:
-
-13/18 checks confirmed
-
-Database actor schema:
-
-VERIFIED
-
-Database actor relationships:
-
-VERIFIED
-
-JWT test configuration:
-
-VERIFIED
-
-Latest Maven build:
-
-BUILD SUCCESS
-
-Latest authentication Git checkpoint:
-
-PENDING CONFIRMATION OF COMMIT AND PUSH
-
-Evaluation actor provisioning:
-
-NOT STARTED
-
-Order management:
-
-NOT STARTED
-
-Payment processing:
-
-NOT STARTED
-
-Rider location tracking:
-
-NOT STARTED
-
-Asynchronous dispatch:
-
-NOT STARTED
-
-Real-time tracking:
-
-NOT STARTED
-
-AI customer support:
-
-NOT STARTED
-
-Bonus features:
-
-NOT STARTED
-
-Deployment:
-
-NOT STARTED
+Phase 9: not started. Phase 10: not started. No public deployment or evaluation-scale performance claim has been established.
 
 ---
 
 ## 35. Current Task
 
-Phase 1.10 — Evaluation Actor Provisioning API
-
-Immediate next implementation:
-
-Phase 1.10.1 — Evaluation Configuration and Feature Flag
-
-Objectives:
-
-- Bind evaluation configuration safely.
-- Preserve EVAL_ENABLED=false by default.
-- Prepare conditional evaluation functionality.
-- Avoid affecting existing authentication APIs.
-- Avoid exposing evaluation functionality unintentionally.
-- Preserve exact evaluator contracts.
-- Reuse existing actor entities, repositories and JWT service.
-- Preserve database transaction integrity.
-
-Before implementing:
-
-- Save the updated PROJECT_STATE.md.
-- Review and commit current authentication changes.
-- Push the checkpoint to GitHub.
-- Verify that the working tree is clean.
-
-Outstanding authentication verification must remain tracked
-until explicitly completed.
+Close Phase 8: save this document, confirm the final Maven result (do not rerun if already successful), stage the intended files, review staged changes for secrets, commit and push. Then start Phase 9.1 — original requirements audit. Do not introduce additional bonus features or repeat successful verification without justification.
 
 ---
 
@@ -2289,5 +1929,39 @@ Status: COMPLETED
 - Prompt-injection testing is not exhaustive.
 - Full-scale performance verification remains in Phase 9.
 
-### Next Phase
-Phase 8 — Bonus Features and Advanced Optimizations.
+### Subsequent Phase
+Phase 8 — Bonus Features and Advanced Optimizations (see below).
+```
+
+### Phase 8 — Bonus Features and Advanced Optimizations
+
+**Status: Implementation and functional/advanced verification complete; final Git checkpoint pending.**
+
+#### Implemented
+- Redis fixed-window rate limiting with atomic Lua execution and endpoint-specific limits.
+- HTTP 429, Retry-After and standardized error responses.
+- BatchCompatibilityService, RiderBatchEligibilityService, BatchDeliveryService and BatchTrackingNotifier.
+- Maximum two compatible orders per rider; same restaurant, configurable 2 km estimated road separation and 300-second additional delay.
+- Atomic reservation, pickup/delivery sequencing, capacity reuse and batch-aware ETA.
+- SurgeAssignmentService: configurable local demand/capacity threshold; normal nearest-first ordering and surge preference for partially occupied riders.
+- Updated dispatch, offer, lifecycle, tracking and repository integrations without a new migration.
+- Reusable `scripts/simulator.py`, `scripts/verify_advanced.py` and `scripts/cleanup_surge.py` with configuration validation, run manifests and lifecycle-aware cleanup.
+- Python cache exclusions in `.gitignore`.
+
+#### Verification
+- Archived Maven suite: 64/64 passed.
+- Rate limiting: first 20 invalid login requests returned 400 in the recorded check; request 21 returned 429 with Retry-After. Four Redis integration tests passed.
+- Functional verification: 14/14 passed, 60.20 seconds; five orders delivered and resolved.
+- Advanced verification: PASS, 29.76 seconds.
+- Earlier numeric ETA results: 182, 286 and 105 seconds matched expected values.
+- Missing or mismatched payment secret caused simulator failures; corrected runtime configuration and verified automatic cancellation of both orders in each of the two signature-failure runs.
+
+#### Limitations and follow-up
+- Latest final Maven invocation and Git commit/push are not yet confirmed.
+- Exact live surge candidate ordering at dispatch instant was not independently logged; targeted unit tests cover prioritization.
+- Randomized simulator locations reduce but do not guarantee isolation. PICKED_UP orders cannot be cancelled; cleanup must report unresolved orders rather than bypass lifecycle rules.
+- Strict batch delivery sequence and estimated route assumptions are design choices; evaluator compatibility must be checked in Phase 9.
+- Large-scale throughput, latency and capacity invariants remain unverified. No production readiness claim.
+
+#### Next phase
+Phase 9 — Comprehensive Testing and Load Simulation. Follow Section 25; preserve existing working behavior and avoid redundant testing.

@@ -4,7 +4,12 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.tomato.live.actor.enums.Role;
 import com.tomato.live.eval.EvalProperties;
 import com.tomato.live.payment.config.PaymentProperties;
+import com.tomato.live.ratelimit.config.RateLimitProperties;
+import com.tomato.live.ratelimit.filter.RateLimitFilter;
+import com.tomato.live.ratelimit.service.RateLimitService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,9 +33,13 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+
+import tools.jackson.databind.ObjectMapper;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+
 import java.util.Base64;
 import java.util.UUID;
 
@@ -40,7 +49,8 @@ import java.util.UUID;
 @EnableConfigurationProperties({
         JwtProperties.class,
         EvalProperties.class,
-        PaymentProperties.class
+        PaymentProperties.class,
+        RateLimitProperties.class
 })
 public class SecurityConfig {
 
@@ -259,7 +269,10 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+            HttpSecurity http,
+            RateLimitProperties rateLimitProperties,
+            RateLimitService rateLimitService,
+            ObjectMapper objectMapper) throws Exception {
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -329,6 +342,17 @@ public class SecurityConfig {
                                 )
                         )
                 );
+
+        // Apply rate limiting after JWT authentication
+        // and HTTP-level authorization.
+        http.addFilterAfter(
+                new RateLimitFilter(
+                        rateLimitProperties,
+                        rateLimitService,
+                        objectMapper
+                ),
+                AuthorizationFilter.class
+        );
 
         return http.build();
     }

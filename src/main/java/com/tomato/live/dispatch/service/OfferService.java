@@ -1,3 +1,4 @@
+
 package com.tomato.live.dispatch.service;
 
 import com.tomato.live.actor.enums.Role;
@@ -18,13 +19,13 @@ import com.tomato.live.order.entity.OrderEvent;
 import com.tomato.live.order.enums.OrderStatus;
 import com.tomato.live.order.repository.OrderEventRepository;
 import com.tomato.live.order.repository.OrderRepository;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import com.tomato.live.common.event.OrderTrackingChangedEvent;
-import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
 import java.util.List;
@@ -49,7 +50,7 @@ public class OfferService {
 
     private final OutboxService outboxService;
 
-    private final ApplicationEventPublisher eventPublisher;
+    private final BatchTrackingNotifier batchTrackingNotifier;
 
     @Transactional(readOnly = true)
     public RiderOffersResponse getActiveOffers(UUID riderId) {
@@ -88,7 +89,7 @@ public class OfferService {
                         )
                 );
 
-        // Always lock the order before locking the offer.
+        // Lock ordering: Order -> Offer -> Rider.
         Order order = orderRepository
                 .findByIdForUpdate(orderId)
                 .orElseThrow(() ->
@@ -114,7 +115,7 @@ public class OfferService {
             );
         }
 
-        // Safe retry of a previously accepted offer.
+        // Preserve idempotent acceptance.
         if (offer.getStatus() == OfferStatus.ACCEPTED
                 && order.getRider() != null
                 && order.getRider().getId().equals(riderId)
@@ -135,6 +136,18 @@ public class OfferService {
             );
         }
 
+        // Serialize acceptance with dispatch and
+        // rider lifecycle operations.
+        int activeLoad = lockRider(riderId);
+
+        if (activeLoad <= 0) {
+
+            throw new IllegalStateException(
+                    "Pending offer has no reserved rider capacity"
+            );
+        }
+
+        // Read database time after acquiring all locks.
         Instant now = orderRepository.getDatabaseTime();
 
         if (!offer.getExpiresAt().isAfter(now)) {
@@ -163,6 +176,8 @@ public class OfferService {
             );
         }
 
+        validateBatchAcceptance(riderId);
+
         // Atomic acceptance with database-clock validation.
         int accepted = riderOfferRepository.acceptPendingOffer(
                 offerId,
@@ -178,7 +193,7 @@ public class OfferService {
         }
 
         // Capacity was already reserved during offer creation.
-        // Do not increment active_load again.
+        // Never increment active_load again.
         order.setRider(offer.getRider());
 
         order.setNextDispatchAt(null);
@@ -198,8 +213,9 @@ public class OfferService {
                 orderId
         );
 
-        eventPublisher.publishEvent(
-                new OrderTrackingChangedEvent(order.getId())
+        batchTrackingNotifier.notifyOrderChanged(
+                order.getId(),
+                riderId
         );
 
         return acceptanceResponse(
@@ -207,6 +223,26 @@ public class OfferService {
                 orderId,
                 riderId
         );
+    }
+
+    private void validateBatchAcceptance(UUID riderId) {
+
+        List<Order> pickedUpOrders =
+                orderRepository.findByRider_IdAndStatusIn(
+                        riderId,
+                        List.of(OrderStatus.PICKED_UP)
+                );
+
+        // Do not introduce another pickup once
+        // the rider has started a delivery.
+        if (!pickedUpOrders.isEmpty()) {
+
+            throw new ConflictException(
+                    "RIDER_DELIVERY_IN_PROGRESS",
+                    "Cannot accept another order while "
+                            + "a delivery is in progress"
+            );
+        }
     }
 
     @Transactional
@@ -238,6 +274,10 @@ public class OfferService {
             return;
         }
 
+        UUID riderId = offer.getRider().getId();
+
+        lockRider(riderId);
+
         int expired =
                 riderOfferRepository.expirePendingOffer(
                         offerId
@@ -247,9 +287,7 @@ public class OfferService {
             return;
         }
 
-        releaseCapacity(
-                offer.getRider().getId()
-        );
+        releaseCapacity(riderId);
 
         recordEvent(
                 order,
@@ -295,6 +333,10 @@ public class OfferService {
             return;
         }
 
+        UUID riderId = offer.getRider().getId();
+
+        lockRider(riderId);
+
         int cancelled =
                 riderOfferRepository.cancelPendingOffer(
                         offer.getId()
@@ -307,9 +349,7 @@ public class OfferService {
             );
         }
 
-        releaseCapacity(
-                offer.getRider().getId()
-        );
+        releaseCapacity(riderId);
 
         recordEvent(
                 order,
@@ -332,9 +372,22 @@ public class OfferService {
             );
         }
 
-        releaseCapacity(
-                order.getRider().getId()
-        );
+        UUID riderId = order.getRider().getId();
+
+        lockRider(riderId);
+
+        releaseCapacity(riderId);
+    }
+
+    private int lockRider(UUID riderId) {
+
+        return riderRepository.lockRider(riderId)
+                .orElseThrow(() ->
+                        new IllegalStateException(
+                                "Rider not found while locking "
+                                        + riderId
+                        )
+                );
     }
 
     private void releaseCapacity(UUID riderId) {

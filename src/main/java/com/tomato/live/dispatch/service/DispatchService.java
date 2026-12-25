@@ -1,3 +1,4 @@
+
 package com.tomato.live.dispatch.service;
 
 import com.tomato.live.actor.repository.RiderRepository;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -51,9 +53,14 @@ public class DispatchService {
 
     private final OutboxService outboxService;
 
+    private final RiderBatchEligibilityService
+            riderBatchEligibilityService;
+
     private final int offerTimeoutSeconds;
 
     private final int retryDelaySeconds;
+
+    private final SurgeAssignmentService surgeAssignmentService;
 
     public DispatchService(
             OrderRepository orderRepository,
@@ -62,7 +69,8 @@ public class DispatchService {
             OrderEventRepository orderEventRepository,
             LocationStore locationStore,
             OutboxService outboxService,
-
+            RiderBatchEligibilityService riderBatchEligibilityService,
+            SurgeAssignmentService surgeAssignmentService,
             @Value("${tomato.dispatch.offer-timeout-seconds:30}")
             int offerTimeoutSeconds,
 
@@ -84,6 +92,9 @@ public class DispatchService {
         this.orderEventRepository = orderEventRepository;
         this.locationStore = locationStore;
         this.outboxService = outboxService;
+        this.riderBatchEligibilityService =
+                riderBatchEligibilityService;
+        this.surgeAssignmentService = surgeAssignmentService;
         this.offerTimeoutSeconds = offerTimeoutSeconds;
         this.retryDelaySeconds = retryDelaySeconds;
     }
@@ -131,6 +142,11 @@ public class DispatchService {
                         order.getRestaurant().getLongitude()
                 );
 
+        nearbyRiders = surgeAssignmentService.prioritizeCandidates(
+                order,
+                nearbyRiders
+        );
+
         Set<UUID> previouslyOfferedRiders =
                 new HashSet<>(
                         riderOfferRepository.findOfferedRiderIds(
@@ -160,6 +176,30 @@ public class DispatchService {
                 continue;
             }
 
+            // Lock the rider before checking capacity
+            // and existing order compatibility.
+            Optional<Integer> activeLoad =
+                    riderRepository.lockAvailableRider(
+                            riderId
+                    );
+
+            if (activeLoad.isEmpty()) {
+                continue;
+            }
+
+            // Evaluate both assigned orders and pending
+            // reservations while holding the rider lock.
+            if (!riderBatchEligibilityService.canAssign(
+                    riderId,
+                    order,
+                    activeLoad.get()
+            )) {
+
+                continue;
+            }
+
+            // Reserve capacity only after the rider
+            // passes the batching eligibility checks.
             int reserved =
                     riderRepository.reserveSlot(riderId);
 
@@ -187,8 +227,6 @@ public class DispatchService {
                                 + "before offer creation"
                 );
 
-                // Avoid holding several rider locks while
-                // searching for another rider.
                 scheduleRetry(order);
 
                 return;

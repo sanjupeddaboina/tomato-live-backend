@@ -1,6 +1,8 @@
+
 package com.tomato.live.tracking.service;
 
 import com.tomato.live.common.service.TravelTimeCalculator;
+import com.tomato.live.dispatch.service.BatchDeliveryService;
 import com.tomato.live.location.dto.RiderLocation;
 import com.tomato.live.location.service.LocationStore;
 import com.tomato.live.order.entity.Order;
@@ -23,6 +25,8 @@ public class EtaService {
 
     private final LocationStore locationStore;
 
+    private final BatchDeliveryService batchDeliveryService;
+
     /**
      * Calculates ETA when a caller has not already
      * retrieved the rider's location.
@@ -32,10 +36,7 @@ public class EtaService {
         Optional<RiderLocation> riderLocation =
                 getRiderLocation(order);
 
-        return calculateEta(
-                order,
-                riderLocation
-        );
+        return calculateEta(order, riderLocation);
     }
 
     /**
@@ -125,25 +126,50 @@ public class EtaService {
                     RiderLocation location =
                             riderLocation.get();
 
-                    double pickupDistance =
-                            travelTimeCalculator.calculateRoadDistanceKm(
-                                    location.lat(),
-                                    location.lng(),
-                                    restaurantLat,
-                                    restaurantLng
-                            );
+                    if (order.getStatus() == OrderStatus.READY) {
 
-                    double pickupSeconds =
-                            travelTimeCalculator.calculateTravelSeconds(
-                                    pickupDistance
-                            );
+                        // Includes restaurant pickup and,
+                        // when applicable, the batch route.
+                        remainingDistance =
+                                batchDeliveryService
+                                        .calculateRemainingDistance(
+                                                order,
+                                                location.lat(),
+                                                location.lng()
+                                        );
 
-                    remainingDistance += pickupDistance;
+                        etaSeconds =
+                                travelTimeCalculator
+                                        .calculateTravelSeconds(
+                                                remainingDistance
+                                        );
 
-                    etaSeconds = Math.max(
-                            preparationSeconds,
-                            pickupSeconds
-                    ) + deliverySeconds;
+                    } else {
+
+                        // Preserve existing preparation
+                        // and pickup ETA calculation.
+                        double pickupDistance =
+                                travelTimeCalculator
+                                        .calculateRoadDistanceKm(
+                                                location.lat(),
+                                                location.lng(),
+                                                restaurantLat,
+                                                restaurantLng
+                                        );
+
+                        double pickupSeconds =
+                                travelTimeCalculator
+                                        .calculateTravelSeconds(
+                                                pickupDistance
+                                        );
+
+                        remainingDistance += pickupDistance;
+
+                        etaSeconds = Math.max(
+                                preparationSeconds,
+                                pickupSeconds
+                        ) + deliverySeconds;
+                    }
 
                 } else if (order.getRider() != null) {
 
@@ -172,18 +198,21 @@ public class EtaService {
                 RiderLocation location =
                         riderLocation.get();
 
+                // Single order: rider to customer.
+                // Batched orders: remaining shared route.
                 remainingDistance =
-                        travelTimeCalculator.calculateRoadDistanceKm(
-                                location.lat(),
-                                location.lng(),
-                                dropLat,
-                                dropLng
-                        );
+                        batchDeliveryService
+                                .calculateRemainingDistance(
+                                        order,
+                                        location.lat(),
+                                        location.lng()
+                                );
 
                 etaSeconds =
-                        travelTimeCalculator.calculateTravelSeconds(
-                                remainingDistance
-                        );
+                        travelTimeCalculator
+                                .calculateTravelSeconds(
+                                        remainingDistance
+                                );
             }
 
             default -> throw new IllegalStateException(

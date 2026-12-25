@@ -164,4 +164,48 @@ public interface OrderRepository
             Instant from,
             Instant to
     );
+
+    // Count paid orders waiting for dispatch
+// within the local restaurant delivery area.
+    @Query(value = """
+        SELECT COUNT(*)
+        FROM orders o
+        JOIN restaurants r
+          ON r.id = o.restaurant_id
+        WHERE o.status = 'READY'
+          AND o.paid_at IS NOT NULL
+          AND o.rider_id IS NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM rider_offers ro
+              WHERE ro.order_id = o.id
+                AND ro.status = 'PENDING'
+          )
+          AND (
+              6371.0 * 2.0 * ASIN(
+                  SQRT(
+                      LEAST(
+                          1.0,
+                          POWER(
+                              SIN(RADIANS(
+                                  r.latitude - :latitude
+                              ) / 2.0), 2
+                          )
+                          + COS(RADIANS(:latitude))
+                          * COS(RADIANS(r.latitude))
+                          * POWER(
+                              SIN(RADIANS(
+                                  r.longitude - :longitude
+                              ) / 2.0), 2
+                          )
+                      )
+                  )
+              )
+          ) <= :radiusKm
+        """, nativeQuery = true)
+    long countLocalWaitingOrders(
+            @Param("latitude") double latitude,
+            @Param("longitude") double longitude,
+            @Param("radiusKm") double radiusKm
+    );
 }

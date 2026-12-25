@@ -1,4 +1,3 @@
-
 spring:
   application:
     name: tomato-live
@@ -116,6 +115,10 @@ tomato:
     outbox-poll-interval-ms: 500
     recovery-interval-ms: 10000
 
+    batching:
+      max-drop-distance-km: ${BATCH_MAX_DROP_DISTANCE_KM:2.0}
+      max-additional-delay-seconds: ${BATCH_MAX_ADDITIONAL_DELAY_SECONDS:300}
+
   # ETA configuration
   eta:
     road-distance-multiplier: ${ETA_ROAD_DISTANCE_MULTIPLIER:1.3}
@@ -140,3 +143,18 @@ tomato:
   payment:
     webhook-secret: ${PAYMENT_WEBHOOK_SECRET:}
     timestamp-tolerance-seconds: 300
+
+  # Rate limiting configuration
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    window-seconds: ${RATE_LIMIT_WINDOW_SECONDS:60}
+    login-limit: ${RATE_LIMIT_LOGIN:20}
+    registration-limit: ${RATE_LIMIT_REGISTRATION:10}
+    order-creation-limit: ${RATE_LIMIT_ORDER_CREATION:120}
+    rider-location-limit: ${RATE_LIMIT_RIDER_LOCATION:120}
+    ai-support-limit: ${RATE_LIMIT_AI_SUPPORT:20}
+    default-limit: ${RATE_LIMIT_DEFAULT:300}
+
+    surge:
+      enabled: ${SURGE_ENABLED:true}
+      demand-capacity-ratio: ${SURGE_DEMAND_CAPACITY_RATIO:1.0}

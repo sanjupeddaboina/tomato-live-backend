@@ -1,7 +1,9 @@
+
 package com.tomato.live.order.service;
 
 import com.tomato.live.actor.entity.User;
 import com.tomato.live.actor.enums.Role;
+import com.tomato.live.actor.repository.RiderRepository;
 import com.tomato.live.actor.repository.UserRepository;
 import com.tomato.live.auth.security.AuthenticatedActor;
 import com.tomato.live.auth.security.AuthenticatedActorProvider;
@@ -18,11 +20,13 @@ import com.tomato.live.order.enums.OrderStatus;
 import com.tomato.live.order.repository.OrderEventRepository;
 import com.tomato.live.order.repository.OrderItemRepository;
 import com.tomato.live.order.repository.OrderRepository;
+import com.tomato.live.dispatch.service.BatchDeliveryService;
+import com.tomato.live.dispatch.service.BatchTrackingNotifier;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.tomato.live.common.event.OrderTrackingChangedEvent;
-import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.UUID;
 
@@ -38,6 +42,8 @@ public class OrderLifecycleService {
 
     private final UserRepository userRepository;
 
+    private final RiderRepository riderRepository;
+
     private final AuthenticatedActorProvider actorProvider;
 
     private final OrderAuthorizationService authorizationService;
@@ -47,7 +53,10 @@ public class OrderLifecycleService {
     private final OfferService offerService;
 
     private final OutboxService outboxService;
-    private final ApplicationEventPublisher eventPublisher;
+
+    private final BatchTrackingNotifier batchTrackingNotifier;
+
+    private final BatchDeliveryService batchDeliveryService;
 
     @Transactional(readOnly = true)
     public OrderResponse getOrder(UUID orderId) {
@@ -80,7 +89,7 @@ public class OrderLifecycleService {
         AuthenticatedActor actor =
                 actorProvider.getCurrentActor();
 
-        // Acquire a database row lock.
+        // Always acquire the order lock first.
         Order order = orderRepository
                 .findByIdForUpdate(orderId)
                 .orElseThrow(() ->
@@ -126,6 +135,13 @@ public class OrderLifecycleService {
                         )
                 );
 
+        // Coordinate pickup with concurrent dispatch
+        // and offer acceptance.
+        if (targetStatus == OrderStatus.PICKED_UP) {
+
+            lockAssignedRider(order);
+        }
+
         // Cancel pending offers and release reserved
         // or assigned capacity before cancellation.
         if (targetStatus == OrderStatus.CANCELLED) {
@@ -143,11 +159,14 @@ public class OrderLifecycleService {
         }
 
         // Release assigned rider capacity after delivery.
+        // OfferService acquires the rider lock.
         if (targetStatus == OrderStatus.DELIVERED) {
 
-            offerService.releaseAssignedRiderCapacity(
-                    order
-            );
+            lockAssignedRider(order);
+
+            batchDeliveryService.validateDelivery(order);
+
+            offerService.releaseAssignedRiderCapacity(order);
 
             order.setNextDispatchAt(null);
         }
@@ -190,11 +209,44 @@ public class OrderLifecycleService {
                 request.reason()
         );
 
-        eventPublisher.publishEvent(
-                new OrderTrackingChangedEvent(order.getId())
+        batchTrackingNotifier.notifyOrderChanged(
+                order.getId(),
+                order.getRider() == null
+                        ? null
+                        : order.getRider().getId()
         );
 
         return buildResponse(order);
+    }
+
+    private void lockAssignedRider(Order order) {
+
+        if (order.getRider() == null) {
+
+            throw new ConflictException(
+                    "RIDER_NOT_ASSIGNED",
+                    "Order has no assigned rider"
+            );
+        }
+
+        UUID riderId = order.getRider().getId();
+
+        int activeLoad = riderRepository
+                .lockRider(riderId)
+                .orElseThrow(() ->
+                        new IllegalStateException(
+                                "Assigned rider was not found: "
+                                        + riderId
+                        )
+                );
+
+        if (activeLoad <= 0) {
+
+            throw new IllegalStateException(
+                    "Assigned order has no reserved capacity "
+                            + "for rider " + riderId
+            );
+        }
     }
 
     private void validateActorPermission(

@@ -141,4 +141,18 @@ public interface RiderOfferRepository
     int cancelPendingOffer(
             @Param("offerId") UUID offerId
     );
+
+
+    @Query("""
+            SELECT ro
+            FROM RiderOffer ro
+            JOIN FETCH ro.order
+            WHERE ro.rider.id = :riderId
+              AND ro.status = :status
+            """)
+    List<RiderOffer> findReservedOffers(
+            @Param("riderId") UUID riderId,
+            @Param("status") OfferStatus status
+    );
+
 }

@@ -53,3 +53,8 @@ Thumbs.db
 # Test and simulator output
 test-results/
 simulation-results/
+
+# Python generated files
+__pycache__/
+*.pyc
+*.pyo
