@@ -25,10 +25,12 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.MappedJwtClaimSetConverter;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -41,6 +43,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 import java.util.Base64;
+import java.util.Collections;
 import java.util.UUID;
 
 @Configuration
@@ -126,6 +129,37 @@ public class SecurityConfig {
                 .withSecretKey(secretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
+
+        /*
+         * Validate the presence of mandatory timestamp claims
+         * before Spring Security performs default claim conversion.
+         *
+         * This prevents missing timestamps from being synthesized
+         * before mandatory claim validation.
+         */
+        MappedJwtClaimSetConverter defaultClaimConverter =
+                MappedJwtClaimSetConverter.withDefaults(
+                        Collections.emptyMap()
+                );
+
+        decoder.setClaimSetConverter(claims -> {
+
+            if (claims.get("iat") == null) {
+
+                throw new BadJwtException(
+                        "JWT issued-at timestamp is missing"
+                );
+            }
+
+            if (claims.get("exp") == null) {
+
+                throw new BadJwtException(
+                        "JWT expiration is missing"
+                );
+            }
+
+            return defaultClaimConverter.convert(claims);
+        });
 
         OAuth2TokenValidator<Jwt> defaultValidator =
                 JwtValidators.createDefaultWithIssuer(

@@ -114,6 +114,9 @@ tomato:
     retry-delay-seconds: 5
     outbox-poll-interval-ms: 500
     recovery-interval-ms: 10000
+    surge:
+      enabled: ${SURGE_ENABLED:true}
+      demand-capacity-ratio: ${SURGE_DEMAND_CAPACITY_RATIO:1.0}
 
     batching:
       max-drop-distance-km: ${BATCH_MAX_DROP_DISTANCE_KM:2.0}
@@ -150,11 +153,7 @@ tomato:
     window-seconds: ${RATE_LIMIT_WINDOW_SECONDS:60}
     login-limit: ${RATE_LIMIT_LOGIN:20}
     registration-limit: ${RATE_LIMIT_REGISTRATION:10}
-    order-creation-limit: ${RATE_LIMIT_ORDER_CREATION:120}
+    order-creation-limit: ${RATE_LIMIT_ORDER_CREATION:600}
     rider-location-limit: ${RATE_LIMIT_RIDER_LOCATION:120}
     ai-support-limit: ${RATE_LIMIT_AI_SUPPORT:20}
-    default-limit: ${RATE_LIMIT_DEFAULT:300}
-
-    surge:
-      enabled: ${SURGE_ENABLED:true}
-      demand-capacity-ratio: ${SURGE_DEMAND_CAPACITY_RATIO:1.0}
+    default-limit: ${RATE_LIMIT_DEFAULT:1000}

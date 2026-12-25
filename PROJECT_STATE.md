@@ -1,7 +1,6 @@
-```
 # Tomato Live — Backend Project State
 
-Last updated: 25 December 2026. Phase 8 implementation and live functional/advanced verification complete; final Git checkpoint and latest Maven confirmation pending.
+Last updated: 25 December 2026. Phase 9 local verification and final Maven build complete; documentation and Git checkpoint pending. Phase 10 deployment not started.
 
 ## 1. Project Overview
 
@@ -99,11 +98,11 @@ Git checkpoint rules:
 
 | Requirement | Implementation | Verification / remaining work |
 |---|---|---|
-| M1 — Authentication and authorization | JWT, RBAC, BCrypt, validation, actor registration and evaluation provisioning implemented | Core authentication and provisioning passed; comprehensive endpoint, ownership and JWT negative tests remain in Phase 9 |
+| M1 — Authentication and authorization | JWT, RBAC, BCrypt, validation, actor registration and evaluation provisioning implemented | Core authentication, 21 JWT tests and 16 HTTP authorization tests passed in targeted runs |
 | M2 — Order management | Creation, customer-scoped idempotency, SHA-256 fingerprint, items, totals, lifecycle, cancellation, retrieval, events and locking implemented | Functional idempotency and lifecycle passed; concurrent creation coverage to audit |
-| M3 — Rider location | Redis GEO, atomic location/last-seen writes, nearest lookup, 60-second offline threshold, cleanup and ownership implemented | Seven location integration tests passed; 100 moving riders pending |
-| M4 — Asynchronous dispatch | RabbitMQ, outbox, offers, 30-second expiration, retries, recovery, locking and capacity enforcement implemented | Three concurrency tests and broker recovery passed; evaluation-scale invariants pending |
-| M5 — Live tracking and ETA | SSE snapshots, status/location events, heartbeat, cleanup, authorization and dynamic ETA implemented | Functional tracking and numerical ETA passed; load verification pending |
+| M3 — Rider location | Redis GEO, atomic location/last-seen writes, nearest lookup, 60-second offline threshold, cleanup and ownership implemented | Seven location integration tests passed; both 100-rider workloads passed |
+| M4 — Asynchronous dispatch | RabbitMQ, outbox, offers, 30-second expiration, retries, recovery, locking and capacity enforcement implemented | Three concurrency tests, broker recovery and both local workloads passed; persisted duplicate assignments and current capacity violations zero |
+| M5 — Live tracking and ETA | SSE snapshots, status/location events, heartbeat, cleanup, authorization and dynamic ETA implemented | Functional tracking, numerical ETA and focused continuous tracking workload passed |
 | M6 — Payment webhook | Raw-body HMAC-SHA256, timestamp checks, event idempotency, amount checks, payment prerequisite and refund-required handling implemented | Eight security scenarios previously verified; concurrent payment tests pending |
 | M7 — AI support | Spring AI/Gemini, read-only tools, ownership, grounded responses, fallback and operations delay report implemented | Tool execution, fallback and prompt-injection scenario passed; not exhaustive |
 
@@ -121,10 +120,10 @@ Implementation status is not equivalent to exhaustive verification. Preserve exa
 
 ### G2 — Load simulation
 - [x] Functional simulator and advanced verification scripts.
-- [ ] 200 orders with 100 moving riders; concurrent location updates, order creation, offer acceptance and delivery lifecycle.
-- [ ] Dispatch latency, duplicate assignments, capacity violations and result reporting under load.
+- [x] 200 orders with 100 moving riders; concurrent location updates, order creation, offer acceptance and delivery lifecycle.
+- [x] Local workload reporting, observed assignments and accepted load; database integrity checks. First-offer latency distribution remains unmeasured.
 
-The functional simulator is not the completed load simulator.
+Dedicated load simulator and continuous tracking verifier are implemented and passed locally.
 
 ---
 
@@ -137,7 +136,7 @@ Implemented and functionally verified: at most two compatible paid READY orders 
 Implemented: local waiting demand divided by available effective rider slots; default threshold 1.0. Normal demand preserves nearest-first order; surge prioritizes partially occupied riders with available capacity, preserving distance order within priority. Compatibility and capacity checks remain mandatory. Unit tests and live surge scenario passed. Strict longest-waiting-first scheduling is not implemented as a separate policy; exact live candidate ordering was not independently captured.
 
 ### B3 — Rate limiting
-Implemented: Redis Lua atomic fixed-window counters, endpoint-specific limits, authenticated identity or IP keys, HTTP 429 and Retry-After. Four Redis integration tests and HTTP limit enforcement passed. Failure policy differs by endpoint. Evaluation workload limits require review in Phase 9.
+Implemented: Redis Lua atomic fixed-window counters, endpoint-specific limits, authenticated identity or IP keys, HTTP 429 and Retry-After. Four Redis integration tests and HTTP limit enforcement passed. Failure policy differs by endpoint. Phase 9 raised order creation/default limits to 600/1000 per 60-second window; official evaluator compatibility remains unverified.
 
 ---
 
@@ -1301,29 +1300,32 @@ The earlier roadmap combined payments with orders; the actual implementation spl
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Infrastructure | Complete |
-| 1 | Authentication and actors | Implemented; remaining security audit in Phase 9 |
+| 1 | Authentication and actors | Implemented; targeted security verification passed |
 | 2 | Orders | Complete; concurrency audit pending |
 | 3 | Payments | Complete; concurrent payment tests pending |
 | 4 | Redis GEO and location | Complete |
-| 5 | Asynchronous dispatch | Complete; remaining authorization and load audit pending |
+| 5 | Asynchronous dispatch | Complete; targeted authorization and local load verification passed |
 | 6 | Tracking and ETA | Complete |
 | 7 | AI support | Complete |
-| 8 | Bonus features and advanced optimizations | Implementation and live verification complete; final checkpoint pending |
-| 9 | Comprehensive testing and simulation | Next |
+| 8 | Bonus features and advanced optimizations | Complete; committed and pushed |
+| 9 | Comprehensive testing and simulation | Local verification complete; Git checkpoint pending |
 | 10 | Documentation and deployment | Pending |
 
 ### Phase 9 checklist
-- [ ] 9.1 Audit original mandatory, good-to-have and bonus requirements.
-- [ ] 9.2 Complete outstanding security and authorization verification, including concurrent payment and order creation where needed.
-- [ ] 9.3 Reuse existing dispatch concurrency tests; close genuine coverage gaps.
-- [ ] 9.4 Implement scalable load simulator.
-- [ ] 9.5 Simulate 200 orders with 100 moving riders.
-- [ ] 9.6 Verify evaluation workload: 300 orders within two minutes, 100 riders.
-- [ ] 9.7 Verify zero duplicate assignments.
-- [ ] 9.8 Verify zero capacity violations.
-- [ ] 9.9 Measure tracking, ETA and dispatch latency under load.
-- [ ] 9.10 Fix demonstrated defects and assess retry accumulation/rate-limit compatibility.
-- [ ] 9.11 Final regression and Git checkpoint.
+- [x] 9.1 Map original requirements and identify verification gaps.
+- [x] 9.2 Targeted JWT and HTTP authorization verification.
+- [x] 9.3 Dispatch concurrency regression.
+- [x] 9.4 Implement load simulator.
+- [x] 9.5 200 orders with 100 moving riders.
+- [x] 9.6 300 orders with 100 riders within two minutes locally.
+- [x] 9.7 Persisted duplicate assignment check.
+- [x] 9.8 Current capacity and observed accepted-load checks.
+- [x] 9.9 Focused continuous SSE and ETA verification.
+- [x] 9.10 Configuration corrections, batch risk review and historical test order cleanup.
+- [x] 9.11 Final Maven regression: BUILD SUCCESS reported.
+- [ ] Review staged changes, commit and push Phase 9.
+
+Coverage limitations are recorded in Sections 28 and 30; checklist completion does not imply exhaustive verification.
 
 ### Phase 10 checklist
 - [ ] 10.1 OpenAPI and required `/docs` endpoint.
@@ -1419,7 +1421,7 @@ These are synthetic local development records.
 
 ## 28. Latest Build and Verification Evidence
 
-Archived Phase 8 Maven `clean verify`: 64 tests passed, zero failures. Latest post-script-replacement Maven execution has not been explicitly confirmed in conversation.
+Archived Phase 8 Maven `clean verify`: 64 tests passed, zero failures. Phase 8 final build and Git checkpoint were subsequently confirmed. Phase 9 final `mvn clean verify` returned BUILD SUCCESS as reported by the developer; exact final test totals were not supplied.
 
 | Test class | Passed |
 |---|---:|
@@ -1434,7 +1436,20 @@ Archived Phase 8 Maven `clean verify`: 64 tests passed, zero failures. Latest po
 | SupportOrderServiceTest | 7 |
 | Total | 64 |
 
-25 December 2026: functional verification PASS (14/14, 60.20 seconds), all five orders DELIVERED, cleanup 5/5. Advanced verification PASS (29.76 seconds). Earlier numerical ETA checks matched 182, 286 and 105 seconds. These results do not establish evaluation-scale throughput.
+25 December 2026: functional verification PASS (14/14, 60.20 seconds), all five orders DELIVERED, cleanup 5/5. Advanced verification PASS (29.76 seconds). Earlier numerical ETA checks matched 182, 286 and 105 seconds. These Phase 8 results are historical; Phase 9 workload evidence follows.
+
+Targeted Phase 9 runs: JwtSecurityTest (21 expected tests), HttpAuthorizationIntegrationTest (16 expected tests), DispatchConcurrencyIntegrationTest (3 tests) all reported BUILD SUCCESS. Expected combined suite size: 101; exact final executed count is unconfirmed.
+
+| Local workload | 200 orders / 100 riders | 300 orders / 100 riders |
+|---|---:|---:|
+| Delivered | 200 | 300 |
+| Submission seconds | 3.187 | 2.406 |
+| Creation p95 seconds | 0.719 | 0.156 |
+| Observed peak accepted load | 2 | 2 |
+| Elapsed seconds | 49.031 | 57.640 |
+| Result | PASS | PASS |
+
+Focused continuous tracking script: TRACKING LOAD: PASS reported; detailed report not independently inspected. Database checks returned zero duplicate accepted offers per order, current capacity violations, unfinished orders, pending offers, nonzero rider loads and missing refund flags after cleanup. These are local synthetic results, not production delivery timings or exhaustive historical reservation evidence.
 
 ---
 
@@ -1526,17 +1541,13 @@ Status: REGISTRATION SUCCESSFULLY VERIFIED
 
 ## 30. Pending Technical Verification
 
-- Remaining historical authentication confirmations and comprehensive endpoint/ownership/JWT negative coverage.
-- Concurrent duplicate registration, order creation and payment processing where coverage is missing.
-- Unauthorized offer acceptance scenarios T5.1–T5.3.
-- Test isolation, retry-event accumulation and evaluation rate-limit compatibility.
-- 200-order/100-rider simulator and 300-order/two-minute evaluation workload.
-- Database-level capacity and assignment invariants under load.
-- Production management endpoint restrictions, OpenAPI compatibility and deployment.
-- Historical failed-run synthetic orders: latest successful functional run resolved all its own orders; global database cleanup is not asserted.
-- Confirm latest Maven regression and Phase 8 Git checkpoint.
+- Official evaluator and deployed API compatibility, including strict batch pickup/delivery sequencing and rate-limit request patterns.
+- Concurrent duplicate registration, order creation and payment processing coverage not independently established.
+- First-offer p95 latency, historical peak reservation capacity, prolonged broker outage retry accumulation and full test isolation not independently established.
+- Production secrets, logging, management endpoint restrictions, OpenAPI compatibility and public deployment.
+- Review staged files for secrets and unintended changes; commit and push Phase 9.
 
-Do not repeat already successful functional tests without a relevant change or demonstrated defect.
+Historical unfinished orders were resolved through the admin API; consolidated database checks returned zero. Do not repeat successful tests without a relevant change or demonstrated defect.
 
 ---
 
@@ -1700,24 +1711,24 @@ a feature fully verified.
 
 ## 34. Current Project Status
 
-Phases 0–7: implemented, with outstanding cross-cutting verification recorded in Phase 9.
+Phases 0–8 implemented; Phase 8 commit `a8a6c6c` pushed to main as reported.
 
-Phase 8: production implementation complete; 64 archived Maven tests passed; latest functional and advanced scripts passed. `.gitignore` updated to exclude Python caches. Final Maven confirmation, staged secret review and Git checkpoint pending.
+Phase 9 local verification complete, including both load workloads, focused tracking, configuration corrections, cleanup and final Maven BUILD SUCCESS. Exact final test count unconfirmed. Documentation updated; Git checkpoint pending.
 
-Phase 9: not started. Phase 10: not started. No public deployment or evaluation-scale performance claim has been established.
+Phase 10 not started. No public deployment or official evaluator success claim.
 
 ---
 
 ## 35. Current Task
 
-Close Phase 8: save this document, confirm the final Maven result (do not rerun if already successful), stage the intended files, review staged changes for secrets, commit and push. Then start Phase 9.1 — original requirements audit. Do not introduce additional bonus features or repeat successful verification without justification.
+Review Phase 9 changes and this document, stage intended files, inspect staged diff for secrets and unintended changes, commit and push. Then begin Phase 10.1: OpenAPI and required `/docs` endpoint. Preserve working business logic.
 
 ---
 
 ## 36. Project Completion Checklist
 
 
-#### Phase 0 — Project infrastructure 
+#### Phase 0 — Project infrastructure
 
 **Status: Implementation completed; core tests passed.**
 
@@ -1730,11 +1741,11 @@ Close Phase 8: save this document, confirm the final Maven result (do not rerun 
 7. Git and GitHub repository setup
 8. PROJECT_STATE.md documentation
 
-#### Phase 1 — Authentication and actor management 
+#### Phase 1 — Authentication and actor management
 
 **Status: Implementation completed; core tests passed.**
 
-1. Database migrations using Flyway 
+1. Database migrations using Flyway
 2. User, Rider and Restaurant entities
 3. Repository layer
 4. Global exception handling
@@ -1746,10 +1757,10 @@ Close Phase 8: save this document, confirm the final Maven result (do not rerun 
 10. Login API
 11. Automatic evaluation actor provisioning
 12. Evaluation feature flag
-13. Successful Maven build 
+13. Successful Maven build
 14. Successful evaluation API provisioning test
 
-### Phase 2 — Order management 
+### Phase 2 — Order management
 
 **Status: Implementation completed; core tests passed.**
 
@@ -1931,11 +1942,10 @@ Status: COMPLETED
 
 ### Subsequent Phase
 Phase 8 — Bonus Features and Advanced Optimizations (see below).
-```
 
 ### Phase 8 — Bonus Features and Advanced Optimizations
 
-**Status: Implementation and functional/advanced verification complete; final Git checkpoint pending.**
+**Status: Completed; commit `a8a6c6c` pushed to main as reported.**
 
 #### Implemented
 - Redis fixed-window rate limiting with atomic Lua execution and endpoint-specific limits.
@@ -1957,11 +1967,37 @@ Phase 8 — Bonus Features and Advanced Optimizations (see below).
 - Missing or mismatched payment secret caused simulator failures; corrected runtime configuration and verified automatic cancellation of both orders in each of the two signature-failure runs.
 
 #### Limitations and follow-up
-- Latest final Maven invocation and Git commit/push are not yet confirmed.
+- Phase 8 final Maven and Git checkpoint subsequently confirmed.
 - Exact live surge candidate ordering at dispatch instant was not independently logged; targeted unit tests cover prioritization.
 - Randomized simulator locations reduce but do not guarantee isolation. PICKED_UP orders cannot be cancelled; cleanup must report unresolved orders rather than bypass lifecycle rules.
 - Strict batch delivery sequence and estimated route assumptions are design choices; evaluator compatibility must be checked in Phase 9.
-- Large-scale throughput, latency and capacity invariants remain unverified. No production readiness claim.
+- Phase 9 subsequently verified local workloads; see Section 28 for evidence and limitations. No production readiness claim.
 
 #### Next phase
-Phase 9 — Comprehensive Testing and Load Simulation. Follow Section 25; preserve existing working behavior and avoid redundant testing.
+Phase 9 — completed local verification; see below. Earlier pending items in historical phase descriptions are superseded by Sections 28 and 30 where applicable.
+
+
+### Phase 9 — Comprehensive Testing and Load Simulation
+
+**Status: Local verification complete; Git checkpoint pending.**
+
+#### Implementation and verification
+- JWT security: mandatory raw `iat` and `exp` checks before default claim conversion; targeted JWT tests passed after correction.
+- HTTP authorization integration tests: authentication, ownership, rider offers/location, registration and disabled evaluation access; targeted build passed.
+- Existing dispatch concurrency suite passed again.
+- Added `scripts/load_simulator.py` and `scripts/verify_tracking_load.py`; existing functional and advanced simulators preserved.
+- Both local load workloads passed: 500/500 deliveries across separate 200- and 300-order runs, each with 100 moving riders. See Section 28 for exact reported metrics.
+- Continuous tracking verifier reported PASS. Detailed event report not independently reviewed.
+- Corrected surge nesting to `tomato.dispatch.surge`; batching remains under `tomato.dispatch.batching`.
+- Raised default order creation limit to 600 and default authenticated API limit to 1000 per 60-second window. Other limits unchanged. Environment overrides retained.
+- Preserved strict batch delivery sequencing after review; official evaluator behavior unknown.
+- Resolved four historical unfinished test orders via authenticated admin cancellation; two paid orders marked refund required, two unpaid orders not marked. All consolidated cleanup counts zero.
+- Final `mvn clean verify`: BUILD SUCCESS reported; exact executed test count unconfirmed.
+
+#### Remaining limitations
+- Local workload success is not official evaluation or production capacity certification.
+- Observed accepted load and final database checks do not prove every historical reservation invariant.
+- See Section 30 for outstanding coverage and deployment risks.
+
+#### Next
+Review and commit Phase 9, then follow the Phase 10 checklist in Section 25.
