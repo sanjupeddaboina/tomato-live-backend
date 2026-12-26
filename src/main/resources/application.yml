@@ -114,6 +114,7 @@ tomato:
     retry-delay-seconds: 5
     outbox-poll-interval-ms: 500
     recovery-interval-ms: 10000
+
     surge:
       enabled: ${SURGE_ENABLED:true}
       demand-capacity-ratio: ${SURGE_DEMAND_CAPACITY_RATIO:1.0}
@@ -157,3 +158,19 @@ tomato:
     rider-location-limit: ${RATE_LIMIT_RIDER_LOCATION:120}
     ai-support-limit: ${RATE_LIMIT_AI_SUPPORT:20}
     default-limit: ${RATE_LIMIT_DEFAULT:1000}
+
+# OpenAPI and Swagger UI
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+
+  swagger-ui:
+    enabled: true
+    path: /docs
+    operations-sorter: method
+    tags-sorter: alpha
+    persist-authorization: false
+
+  paths-to-match:
+    - /api/**

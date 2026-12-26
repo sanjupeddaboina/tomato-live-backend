@@ -1,0 +1,52 @@
+# Git
+.git
+.gitignore
+
+# IDE configuration
+.idea
+.vscode
+*.iml
+
+# Maven build output
+target
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.jks
+application-local.yml
+application-local.yaml
+
+# Logs
+logs/
+*.log
+
+# Testing and simulation output
+test-results/
+simulation-results/
+coverage/
+
+# Python generated files
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+
+# Local scripts and documentation
+scripts/
+docs/
+PROJECT_STATE.md
+README.md
+
+# Archives
+*.zip
+*.tar
+*.tar.gz
+
+# Operating system files
+.DS_Store
+Thumbs.db

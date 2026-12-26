@@ -1,0 +1,180 @@
+name: tomato-live-prod
+
+services:
+
+  # ==========================================
+  # PostgreSQL
+  # ==========================================
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${DB_NAME:-tomato_live}
+      POSTGRES_USER: ${DB_USERNAME:-tomato}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    networks:
+      - tomato-network
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # ==========================================
+  # Redis
+  # ==========================================
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+
+    volumes:
+      - redis_data:/data
+
+    networks:
+      - tomato-network
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ==========================================
+  # RabbitMQ
+  # ==========================================
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    restart: unless-stopped
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-tomato}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    networks:
+      - tomato-network
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # ==========================================
+  # Tomato Live Spring Boot Backend
+  # ==========================================
+  app:
+    image: tomato-live-backend:1.0.0
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+      redis:
+        condition: service_healthy
+
+      rabbitmq:
+        condition: service_healthy
+
+    environment:
+
+      # Server
+      SERVER_PORT: "8080"
+
+      # PostgreSQL
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-tomato_live}
+      DB_USERNAME: ${DB_USERNAME:-tomato}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+
+      # Redis
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+
+      # RabbitMQ
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-tomato}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
+
+      # Authentication
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+
+      # Payment webhook
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?PAYMENT_WEBHOOK_SECRET is required}
+
+      # Gemini AI
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?GEMINI_API_KEY is required}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+
+      # Evaluation
+      EVAL_ENABLED: ${EVAL_ENABLED:-false}
+
+      # Bonus features
+      SURGE_ENABLED: ${SURGE_ENABLED:-true}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+
+      # Production logging
+      LOGGING_LEVEL_ROOT: INFO
+      LOGGING_LEVEL_COM_TOMATO: INFO
+      LOGGING_LEVEL_ORG_HIBERNATE_SQL: WARN
+
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8080}:8080"
+
+    networks:
+      - tomato-network
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          bash -ec 'exec 3<>/dev/tcp/127.0.0.1/8080;
+          printf "GET /actuator/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3;
+          read -r status <&3;
+          [[ "$$status" == *" 200 "* ]]'
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+    stop_grace_period: 45s
+
+# ==========================================
+# Persistent storage
+# ==========================================
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+
+# ==========================================
+# Private service network
+# ==========================================
+networks:
+  tomato-network:
+    driver: bridge

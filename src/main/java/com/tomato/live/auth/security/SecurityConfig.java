@@ -321,6 +321,17 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> {
 
+                    // Public OpenAPI documentation and Swagger UI.
+                    auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/docs",
+                            "/swagger-ui.html",
+                            "/swagger-ui/**",
+                            "/v3/api-docs",
+                            "/v3/api-docs/**",
+                            "/v3/api-docs.yaml"
+                    ).permitAll();
+
                     auth.requestMatchers(
                             HttpMethod.POST,
                             "/api/auth/register",
