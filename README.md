@@ -26,10 +26,25 @@ The public evaluation deployment uses free-tier infrastructure and may need time
 | Bonus — Surge | Demand-to-capacity-aware rider prioritization |
 | Bonus — Rate limiting | Atomic Redis counters, endpoint-specific policies and HTTP 429 |
 
-## Technology stack
+## Technology Stack
 
-Java 17, Spring Boot 4.1.4, Spring MVC, Spring Security, Spring Data JPA/Hibernate, PostgreSQL 17, Flyway, Redis 7.4, RabbitMQ 4, SSE, Spring AI/Gemini, Springdoc OpenAPI, Maven, Docker Compose, JUnit, GitHub Actions and Python 3 simulators.
-
+- **Programming Language:** Java 17
+- **Backend Framework:** Spring Boot 4.1.4
+- **REST API Framework:** Spring MVC
+- **Authentication & Authorization:** Spring Security, JWT, RBAC
+- **ORM:** Spring Data JPA / Hibernate
+- **Database:** PostgreSQL 17
+- **Database Migration:** Flyway
+- **Geospatial Storage & Rate Limiting:** Redis 7.4
+- **Message Broker:** RabbitMQ 4
+- **Real-Time Tracking:** Server-Sent Events (SSE)
+- **AI Integration:** Spring AI / Google Gemini
+- **API Documentation:** Springdoc OpenAPI / Swagger
+- **Build Tool:** Maven
+- **Containerization:** Docker, Docker Compose
+- **Automated Testing:** JUnit
+- **CI/CD:** GitHub Actions
+- **Load Simulation:** Python 3
 ## System architecture
 
 ```mermaid
