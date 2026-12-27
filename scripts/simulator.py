@@ -10,11 +10,16 @@ import getpass
 from pathlib import Path
 
 from urllib.request import Request, urlopen
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
+from http.client import RemoteDisconnected, IncompleteRead
+import ssl
 from concurrent.futures import ThreadPoolExecutor
 
 
-BASE_URL = "http://127.0.0.1:8080"
+BASE_URL = os.getenv(
+    "SIM_BASE_URL",
+    "http://127.0.0.1:8080"
+).rstrip("/")
 PAYMENT_SECRET = os.environ.get("PAYMENT_WEBHOOK_SECRET")
 
 # Dedicated synthetic test location.
@@ -87,6 +92,8 @@ def require(condition, message):
 def api(method, path, token=None, body=None,
         headers=None, expected=200):
 
+    method = method.upper()
+
     request_headers = {
         "Content-Type": "application/json"
     }
@@ -105,32 +112,111 @@ def api(method, path, token=None, body=None,
             else json.dumps(body).encode("utf-8")
         )
 
-    request = Request(
-        BASE_URL + path,
-        data=data,
-        headers=request_headers,
-        method=method
+    # Retry only operations that support safe repetition.
+    retry_safe = (
+        method == "GET"
+        or (
+            method == "POST"
+            and path == "/api/orders"
+            and "Idempotency-Key" in request_headers
+        )
+        or (
+            method == "POST"
+            and path.startswith("/api/riders/")
+            and (
+                path.endswith("/location")
+                or (
+                    "/offers/" in path
+                    and path.endswith("/accept")
+                )
+            )
+        )
+        or (
+            method == "POST"
+            and path.startswith("/api/orders/")
+            and path.endswith("/status")
+        )
     )
 
-    try:
-        with urlopen(request, timeout=30) as response:
-            status = response.status
-            raw = response.read()
-
-    except HTTPError as error:
-        status = error.code
-        raw = error.read()
-
-    result = json.loads(raw) if raw else {}
-
-    require(
-        status == expected,
-        f"{method} {path}: expected {expected}, "
-        f"received {status}: {result}"
+    max_attempts = (
+        max(1, int(os.getenv("SIM_HTTP_ATTEMPTS", "1")))
+        if retry_safe else 1
     )
 
-    return result
+    timeout = int(os.getenv("SIM_HTTP_TIMEOUT", "30"))
 
+    for attempt in range(max_attempts):
+
+        request = Request(
+            BASE_URL + path,
+            data=data,
+            headers=request_headers,
+            method=method
+        )
+
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                status = response.status
+                raw = response.read()
+
+        except HTTPError as error:
+            status = error.code
+            raw = error.read()
+
+            if (
+                status != expected
+                and status in (502, 503, 504)
+                and attempt + 1 < max_attempts
+            ):
+                delay = min(4, 0.5 * (2 ** attempt))
+                delay += random.uniform(0, 0.5)
+
+                print(
+                    f"[RETRY] {method} {path}: "
+                    f"HTTP {status}, waiting {delay:.2f}s",
+                    flush=True
+                )
+
+                time.sleep(delay)
+                continue
+
+        except (
+            URLError,
+            TimeoutError,
+            ConnectionError,
+            ssl.SSLError,
+            RemoteDisconnected,
+            IncompleteRead
+        ) as error:
+
+            if attempt + 1 >= max_attempts:
+                raise
+
+            delay = min(4, 0.5 * (2 ** attempt))
+            delay += random.uniform(0, 0.5)
+
+            print(
+                f"[RETRY] {method} {path}: "
+                f"{type(error).__name__}, "
+                f"waiting {delay:.2f}s",
+                flush=True
+            )
+
+            time.sleep(delay)
+            continue
+
+        require(
+            status == expected,
+            f"{method} {path}: expected {expected}, "
+            f"received {status}: "
+            f"{raw.decode('utf-8', errors='replace')}"
+        )
+
+        return json.loads(raw) if raw else {}
+
+    raise RuntimeError(
+        f"Request attempts exhausted: {method} {path}"
+    )
 
 def create_actors():
     return api(

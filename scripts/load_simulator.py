@@ -67,7 +67,7 @@ def main():
         nonlocal peak
         rid = rider['id']
         active = []
-        next_ping = 0
+        next_ping = time.monotonic() + random.uniform(0, 5)
         try:
             while not stop.is_set():
                 now = time.monotonic()
@@ -108,7 +108,7 @@ def main():
                         raise
                     active.remove(oid)
                     with lock: delivered.add(oid)
-                stop.wait(2)
+                stop.wait(random.uniform(2, 3))
         except Exception as exc:
             error(f'Rider {rid}: {exc}')
             stop.set()

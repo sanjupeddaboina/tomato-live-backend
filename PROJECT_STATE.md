@@ -1,6 +1,7 @@
+```
 # Tomato Live — Backend Project State
 
-Last updated: 25 December 2026. Phase 9 local verification and final Maven build complete; documentation and Git checkpoint pending. Phase 10 deployment not started.
+Last updated: 27 December 2026. Implementation, local verification, public deployment and cloud workload verification complete. Final submission audit and Git checkpoint pending. Historical phase records are retained; Sections 30, 34–37 describe current status.
 
 ## 1. Project Overview
 
@@ -51,7 +52,7 @@ within a city.
 | Message Broker | RabbitMQ |
 | Real-time Tracking | Server-Sent Events (SSE) |
 | AI Integration | Spring AI / Google Gemini |
-| API Documentation | OpenAPI / Swagger (Planned) |
+| API Documentation | OpenAPI / Swagger (implemented) |
 | Build Tool | Maven |
 | Containerization | Docker |
 | Local Infrastructure | Docker Compose |
@@ -61,7 +62,7 @@ within a city.
 | Integration Testing | Local PostgreSQL and Redis integration tests; Testcontainers not adopted |
 | Monitoring | Spring Boot Actuator |
 
-Spring AI is implemented. OpenAPI compatibility and any additional test dependencies must be verified before adoption.
+Spring AI and Springdoc OpenAPI are implemented; `/docs` verified locally and publicly.
 
 ---
 
@@ -1308,8 +1309,8 @@ The earlier roadmap combined payments with orders; the actual implementation spl
 | 6 | Tracking and ETA | Complete |
 | 7 | AI support | Complete |
 | 8 | Bonus features and advanced optimizations | Complete; committed and pushed |
-| 9 | Comprehensive testing and simulation | Local verification complete; Git checkpoint pending |
-| 10 | Documentation and deployment | Pending |
+| 9 | Comprehensive testing and simulation | Local verification complete; Phase 10 CI passed |
+| 10 | Documentation and deployment | Deployment and workload verification complete; final audit pending |
 
 ### Phase 9 checklist
 - [x] 9.1 Map original requirements and identify verification gaps.
@@ -1328,17 +1329,17 @@ The earlier roadmap combined payments with orders; the actual implementation spl
 Coverage limitations are recorded in Sections 28 and 30; checklist completion does not imply exhaustive verification.
 
 ### Phase 10 checklist
-- [ ] 10.1 OpenAPI and required `/docs` endpoint.
-- [ ] 10.2 Production Dockerfile.
-- [ ] 10.3 Production Compose configuration.
-- [ ] 10.4 Environment variables and secret management.
-- [ ] 10.5 GitHub Actions CI/CD.
-- [ ] 10.6 Public deployment.
-- [ ] 10.7 Evaluation hooks and contracts.
-- [ ] 10.8 Deployed API and tracking verification.
-- [ ] 10.9 README and architecture documentation.
-- [ ] 10.10 Postman export and environment template.
-- [ ] 10.11 Demo and walkthrough.
+- [x] 10.1 OpenAPI and required `/docs` endpoint.
+- [x] 10.2 Production Dockerfile.
+- [x] 10.3 Production Compose configuration.
+- [x] 10.4 Environment variables and secret management.
+- [x] 10.5 GitHub Actions CI/CD.
+- [x] 10.6 Public deployment.
+- [x] 10.7 Evaluation hooks and contracts.
+- [x] 10.8 Deployed API and tracking verification.
+- [ ] 10.9 README and architecture documentation: replacement files prepared; repository rendering pending.
+- 10.10 Postman export: not required by the supplied brief; existing requests retained.
+- 10.11 Walkthrough: brief specifies questions on assignment safety, late acceptance and location scaling; no separate artifact specified.
 - [ ] 10.12 Final audit and submission.
 
 ---
@@ -1544,8 +1545,8 @@ Status: REGISTRATION SUCCESSFULLY VERIFIED
 - Official evaluator and deployed API compatibility, including strict batch pickup/delivery sequencing and rate-limit request patterns.
 - Concurrent duplicate registration, order creation and payment processing coverage not independently established.
 - First-offer p95 latency, historical peak reservation capacity, prolonged broker outage retry accumulation and full test isolation not independently established.
-- Production secrets, logging, management endpoint restrictions, OpenAPI compatibility and public deployment.
-- Review staged files for secrets and unintended changes; commit and push Phase 9.
+- OpenAPI and public deployment verified; final current-tree and Git-history secret audit and management endpoint access review remain.
+- Review final staged files for secrets and unintended changes; commit and push final documentation and simulator updates.
 
 Historical unfinished orders were resolved through the admin API; consolidated database checks returned zero. Do not repeat successful tests without a relevant change or demonstrated defect.
 
@@ -1715,13 +1716,13 @@ Phases 0–8 implemented; Phase 8 commit `a8a6c6c` pushed to main as reported.
 
 Phase 9 local verification complete, including both load workloads, focused tracking, configuration corrections, cleanup and final Maven BUILD SUCCESS. Exact final test count unconfirmed. Documentation updated; Git checkpoint pending.
 
-Phase 10 not started. No public deployment or official evaluator success claim.
+Phase 10 public deployment and cloud workload verification complete. Health and Swagger confirmed in incognito by developer. Official evaluator outcome and final submission remain pending. See Section 37.
 
 ---
 
 ## 35. Current Task
 
-Review Phase 9 changes and this document, stage intended files, inspect staged diff for secrets and unintended changes, commit and push. Then begin Phase 10.1: OpenAPI and required `/docs` endpoint. Preserve working business logic.
+Replace prepared architecture and project state files, complete current-tree and Git-history secret audit, compare repository creation time with brief unlock, verify source contracts, commit and push final changes, verify GitHub rendering and submit. No new features or repeated load tests.
 
 ---
 
@@ -2000,4 +2001,58 @@ Phase 9 — completed local verification; see below. Earlier pending items in hi
 - See Section 30 for outstanding coverage and deployment risks.
 
 #### Next
-Review and commit Phase 9, then follow the Phase 10 checklist in Section 25.
+Phase 10 implementation and deployment followed; see Section 37 for current status.
+
+---
+
+## 37. Phase 10 — Documentation, deployment and final verification
+
+### Completed implementation and verification
+
+- Springdoc OpenAPI at `/docs`, `/v3/api-docs`, bearer security, error schemas, SSE media type and required headers. Local consolidated verification reported 9/9 checks, 13 API operations and 53 documented error responses.
+- Multi-stage Java 17 Dockerfile, non-root runtime, `.dockerignore`, separate `compose.prod.yaml`, `.env.example` and ignored private `.env`. Local production Compose stack and containerized API smoke checks passed.
+- GitHub Actions Maven verification and Docker build passed as reported; Render configured to deploy after successful CI checks.
+- Public Render application with Neon PostgreSQL, Render Key Value Redis and CloudAMQP RabbitMQ. Managed dependencies in Singapore; runtime credentials configured outside Git. Evaluation enabled for synthetic judging, with challenge mock payment secret `whsec_aiopen_r2_test`.
+- Public health and Swagger confirmed in incognito by developer on 27 December 2026.
+- Cloud actor provisioning, idempotent order creation, signed payment, replay rejection (409), forged signature rejection (400), restaurant acceptance/READY, rider offer acceptance, tracking, AI support and delivery verified as reported.
+- Cloud 10-order/5-rider and 50-order/25-rider workloads passed; concurrent ten-stream tracking passed.
+- Simulator HTTP resilience: bounded retries for selected replay-safe operations, configurable timeout/attempts, staggered rider polling. No production Java changes for this correction.
+
+### Final cloud workload (developer-reported)
+
+| Metric | Result |
+|---|---:|
+| Requested riders | 100 |
+| Requested orders | 300 |
+| Created | 300 |
+| Delivered during load | 300 |
+| Submission seconds | 116.391 |
+| Creation p95 seconds | 7.391 |
+| Observed peak accepted load | 2 |
+| Total elapsed seconds | 716.438 |
+| Reported errors | 0 |
+| Result | PASS |
+
+Submission margin: 3.609 seconds against 120 seconds. Total elapsed includes provisioning, processing and cleanup. Earlier cloud attempt created 300 in 109.812 seconds but delivered five during load after SSL EOF errors; exact infrastructure root cause not established. Safe retries and staggered polling preceded successful run. No sustained 50,000-order/day benchmark, formal reservation proof or official evaluator result is claimed.
+
+### Public links
+
+- Repository: https://github.com/sanjupeddaboina/tomato-live-backend
+- API: https://tomato-live-backend-olpx.onrender.com
+- Swagger: https://tomato-live-backend-olpx.onrender.com/docs
+- Health: https://tomato-live-backend-olpx.onrender.com/actuator/health
+
+### Final submission status
+
+- [x] Public repository and main branch confirmed through GitHub API.
+- [x] Repository creation timestamp obtained: 2026-12-21T13:49:36Z.
+- [ ] Compare creation timestamp with actual brief unlock time (not yet supplied).
+- [x] `.env` ignored; tracked sensitive-file name check returned only `.env.example`.
+- [ ] Scan current files and full available Git history for credentials; initial filename check is not sufficient.
+- [x] Live health and Swagger incognito verification reported successful.
+- [ ] Install final README and architecture documentation; verify GitHub rendering. Architecture replacement embeds five Mermaid diagrams without separate image assets.
+- [ ] Confirm exact endpoint and tool names against current source and original brief; documented tools are `listMyOrders`, `getOrder`, `getOrderTimeline`, `getDelayReason`.
+- [ ] Confirm evaluator test access; fresh synthetic actor tokens available through evaluation hook, privileged credentials must be supplied privately if required.
+- [ ] Final Git checkpoint, push and submission.
+
+The original brief does not require a separate Postman export or demo file. Preserve existing working behavior. Do not repeat successful workloads unless a relevant defect or implementation change requires it. Disable public evaluation provisioning and replace the mock payment secret after judging.
